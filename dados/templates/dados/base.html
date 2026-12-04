@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block titulo %}Painel{% endblock %} · {{ loja_nome }}</title>
+<meta name="theme-color" content="#17140f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{% static 'dados/pwa/apple-touch-icon.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TR BI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" href="{% static 'dados/logo-tr.png' %}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,6 +31,7 @@
       <a class="{% if ativo == 'vendas' %}on{% endif %}" href="{% url 'vendas' %}"><i data-lucide="arrow-left-right"></i>Vendas</a>
       <a class="{% if ativo == 'estoque' %}on{% endif %}" href="{% url 'estoque' %}"><i data-lucide="car"></i>Estoque</a>
       <a class="{% if ativo == 'financeiro' %}on{% endif %}" href="{% url 'financeiro' %}"><i data-lucide="landmark"></i>Financeiro</a>
+      <a class="{% if ativo == 'despesas' %}on{% endif %}" href="{% url 'despesas' %}"><i data-lucide="trending-down"></i>Despesas</a>
       <h6>Negócio</h6>
       <a class="{% if ativo == 'notas' %}on{% endif %}" href="{% url 'notas' %}"><i data-lucide="receipt-text"></i>Notas fiscais</a>
       <a class="{% if ativo == 'clientes' %}on{% endif %}" href="{% url 'clientes' %}"><i data-lucide="circle-user-round"></i>Clientes</a>
@@ -102,5 +110,6 @@
 })();
 </script>
 {% block scripts %}{% endblock %}
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js"));</script>
 </body>
 </html>

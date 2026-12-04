@@ -12,9 +12,9 @@ from django.db.models import F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
-from .models import (Cliente, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
+from .models import (Cliente, Dre, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
                      VendasVendedorMes)
-from .views import MES, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
+from .views import MES, MES_LONGO, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
 
 staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url="login")
 
@@ -344,3 +344,68 @@ def buscar(request):
             tot[v] += qt
         ctx["vendedores"] = sorted(tot.items(), key=lambda x: -x[1])[:20]
     return render(request, "dados/busca.html", ctx)
+
+
+# ---------------------------------------------------------------------------------- despesas (DRE)
+def _cap(s):
+    return " ".join(w.lower() if i and w in ("DE", "DA", "DO", "E") else w.capitalize() for i, w in enumerate((s or "").split()))
+
+
+@login_required
+def despesas(request):
+    from django.db import DatabaseError
+    try:
+        linhas = list(Dre.objects.filter(total=False).values("mes", "grupo", "conta", "setor", "valor"))
+    except DatabaseError:
+        linhas = []
+    meses = sorted({l["mes"] for l in linhas})
+    mes_sel = request.GET.get("m", "")
+    sel = [l for l in linhas if not mes_sel or l["mes"].isoformat() == mes_sel]
+
+    def soma(f, rows=sel):
+        return sum(float(l["valor"]) for l in rows if f(l))
+
+    receita = soma(lambda l: l["conta"] == "RECEITA COM VENDAS")
+    margem = soma(lambda l: l["conta"] == "MARGEM BRUTA")
+    outras = soma(lambda l: l["grupo"] == "Outras Receitas")
+    desp = -soma(lambda l: l["grupo"] == "Despesas")
+    resultado = margem + outras - desp
+    vendidos = int(soma(lambda l: l["conta"] == "TOTAL DE VENDAS DO MÊS"))
+
+    por_setor, por_conta = defaultdict(float), defaultdict(float)
+    contas_setor = defaultdict(lambda: defaultdict(float))
+    for l in sel:
+        if l["grupo"] == "Despesas" and l["valor"] < 0:
+            s = l["setor"] or "OUTROS"
+            por_setor[s] += -float(l["valor"])
+            por_conta[l["conta"]] += -float(l["valor"])
+            contas_setor[s][l["conta"].split(" - ", 1)[-1]] += -float(l["valor"])
+    setores = sorted(por_setor.items(), key=lambda x: -x[1])
+    tot_set = sum(v for _, v in setores)
+
+    def item(nome, v, base):
+        return {"nome": _cap(nome), "valor": round(v, 2), "brl": brl(v), "pct": _pct(v, base), "rec": _pct(v, receita)}
+
+    mensal = []
+    for m in meses:
+        rows = [l for l in linhas if l["mes"] == m]
+        d = -soma(lambda l: l["grupo"] == "Despesas", rows)
+        r = soma(lambda l: l["conta"] == "MARGEM BRUTA", rows) + soma(lambda l: l["grupo"] == "Outras Receitas", rows) - d
+        mensal.append({"mes": f"{MES[m.month - 1]}/{str(m.year)[2:]}", "despesas": round(d, 2), "resultado": round(r, 2)})
+
+    dados = {
+        "setores": [item(n, v, tot_set) for n, v in setores],
+        "contas": {_cap(s): [item(c, v, por_setor[s]) for c, v in sorted(cs.items(), key=lambda x: -x[1])] for s, cs in contas_setor.items()},
+        "top": [item(c, v, tot_set) for c, v in sorted(por_conta.items(), key=lambda x: -x[1])[:10]],
+        "mensal": mensal,
+    }
+    kpis = [("Receita com vendas", brl(receita, True), f"{vendidos} veículos"),
+            ("Margem bruta", brl(margem, True), _pct(margem, receita) + " da receita"),
+            ("Outras receitas", brl(outras, True), "financiamento, documentos…"),
+            ("Despesas", brl(desp, True), _pct(desp, receita) + " da receita", "neg"),
+            ("Resultado", brl(resultado, True), "lucro" if resultado >= 0 else "prejuízo", "pos" if resultado >= 0 else "neg")]
+    return render(request, "dados/despesas.html", {
+        "ativo": "despesas", "kpis": kpis, "dados": dados, "vazio": not linhas,
+        "meses": [(m.isoformat(), f"{MES_LONGO[m.month - 1].capitalize()}/{m.year}") for m in reversed(meses)],
+        "mes_sel": mes_sel, "parcial": bool(meses) and (not mes_sel or mes_sel == meses[-1].isoformat()),
+    })

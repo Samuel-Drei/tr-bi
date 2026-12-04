@@ -149,3 +149,20 @@ class Fechamento(models.Model):
 
     class Meta:
         ordering = ["-mes"]
+
+
+class Dre(models.Model):
+    """Linhas do DRE do Revenda Mais (Demonstração de Resultados). Carregado direto no banco (tabela dados_dre)."""
+
+    mes = models.DateField(db_index=True)
+    grupo = models.CharField(max_length=40)  # Vendas Veiculos / Receita Operacional / Outras Receitas / Despesas
+    conta = models.CharField(max_length=120)
+    setor = models.CharField(max_length=60, null=True, blank=True)  # só despesas
+    valor = models.DecimalField(max_digits=14, decimal_places=2)
+    total = models.BooleanField(default=False)
+    importado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "dados_dre"
+        unique_together = [("mes", "grupo", "conta")]

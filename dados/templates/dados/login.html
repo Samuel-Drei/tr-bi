@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar · TR Motors</title>
+<meta name="theme-color" content="#17140f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{% static 'dados/pwa/apple-touch-icon.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TR BI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" href="{% static 'dados/logo-tr.png' %}">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'dados/painel.css' %}">
@@ -34,5 +41,6 @@
   <input type="hidden" name="next" value="{{ next }}">
   <button type="submit">Entrar</button>
 </form>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js"));</script>
 </body>
 </html>

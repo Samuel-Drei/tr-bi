@@ -1,0 +1,73 @@
+{% extends "dados/base.html" %}
+{% block titulo %}Despesas{% endblock %}
+{% block conteudo %}
+<section class="hello">
+  <div><h1>Despesas</h1><p>DRE do Revenda Mais: para onde vai o dinheiro, do maior para o menor gasto.</p></div>
+</section>
+
+{% if vazio %}
+<article class="card"><p class="vazio" style="padding:30px;text-align:center;color:var(--muted)">Nenhum DRE carregado ainda.</p></article>
+{% else %}
+<form class="filtros" method="get">
+  <select name="m" onchange="this.form.submit()">
+    <option value="">Todos os meses</option>
+    {% for v, t in meses %}<option value="{{ v }}"{% if v == mes_sel %} selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  {% if parcial %}<span class="dre-nota">Mês atual ainda parcial</span>{% endif %}
+</form>
+
+<div class="mk">{% for k in kpis %}<div class="card"><small>{{ k.0 }}</small><b class="{{ k.3 }}">{{ k.1 }}</b>{% if k.2 %}<em>{{ k.2 }}</em>{% endif %}</div>{% endfor %}</div>
+
+<div class="dre-g">
+  <article class="card"><h3>Despesas por setor</h3><p class="dre-sub">Ordenado por importância (valor gasto)</p><ul class="rank" id="setores"></ul></article>
+  <div class="dre-col">
+    <article class="card"><h3>Participação</h3><div id="pie" style="height:240px"></div></article>
+    <article class="card"><h3>Despesas × resultado por mês</h3><div id="mes" style="height:240px"></div></article>
+  </div>
+</div>
+
+<div class="dre-g2">
+  <article class="card"><h3>Contas do setor</h3>
+    <div class="filtros" style="margin:10px 0 14px"><select id="sel-setor" style="flex:1"></select></div>
+    <ul class="rank" id="contas"></ul></article>
+  <article class="card"><h3>10 maiores contas</h3><p class="dre-sub">Todos os setores</p><ul class="rank" id="top"></ul></article>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if not vazio %}{{ dados|json_script:"d-dre" }}
+<script>
+const D=JSON.parse(document.getElementById('d-dre').textContent);
+const CORES=['#ef4444','#f97316','#f5a623','#8b5cf6','#2f9bff','#16c79a','#9a927f'];
+const cor=i=>CORES[Math.min(i,CORES.length-1)];
+function lista(el,itens,c,rec){
+  const max=Math.max(...itens.map(i=>i.valor),1);
+  document.getElementById(el).innerHTML=itens.map((i,k)=>`<li title="${i.nome}: ${i.brl}">
+    <div class="rk-l"><span><b>${k+1}.</b> ${i.nome}</span><span class="rk-v"><b>${i.brl}</b> <em>${i.pct}${rec?`<span class="rk-rec"> · ${i.rec} da receita</span>`:''}</em></span></div>
+    <div class="rk-b"><i style="width:${Math.max(3,i.valor/max*100)}%;background:${typeof c==='function'?c(k):c}"></i></div></li>`).join('')||'<li>Sem dados</li>';
+}
+lista('setores',D.setores,cor,true);
+lista('top',D.top,'#8b5cf6',true);
+const sel=document.getElementById('sel-setor');
+sel.innerHTML=D.setores.map(s=>`<option>${s.nome}</option>`).join('');
+sel.onchange=()=>lista('contas',D.contas[sel.value]||[],'#f97316',false);sel.onchange();
+
+const brl=v=>'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eixo=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':Math.abs(v)>=1e3?Math.round(v/1e3)+' mil':v;
+const tip={backgroundColor:'#17140f',borderWidth:0,textStyle:{color:'#fff',fontSize:12}};
+const top6=D.setores.slice(0,6), resto=D.setores.slice(6).reduce((a,s)=>a+s.valor,0);
+const pie=echarts.init(document.getElementById('pie'));
+pie.setOption({tooltip:{...tip,formatter:p=>`${p.name}<br><b>${brl(p.value)}</b> · ${p.percent.toString().replace('.',',')}%`},
+  legend:{orient:'vertical',right:0,top:'middle',itemWidth:9,itemHeight:9,textStyle:{color:'#5f5846',fontSize:11}},
+  series:[{type:'pie',radius:['55%','88%'],center:['32%','50%'],label:{show:false},itemStyle:{borderColor:'#fff',borderWidth:3,borderRadius:5},
+    data:[...top6.map((s,i)=>({name:s.nome,value:s.valor,itemStyle:{color:cor(i)}})),...(resto?[{name:'Outros',value:resto,itemStyle:{color:'#d8d0bd'}}]:[])]}]});
+const mes=echarts.init(document.getElementById('mes'));
+mes.setOption({grid:{left:48,right:8,top:30,bottom:24},legend:{top:0,left:0,itemWidth:10,itemHeight:10,textStyle:{color:'#5f5846',fontSize:11}},
+  tooltip:{...tip,trigger:'axis',valueFormatter:brl},
+  xAxis:{type:'category',data:D.mensal.map(m=>m.mes),axisLine:{show:false},axisTick:{show:false},axisLabel:{color:'#9a927f'}},
+  yAxis:{type:'value',axisLabel:{color:'#9a927f',formatter:eixo},splitLine:{lineStyle:{color:'#f1ece0'}}},
+  series:[{name:'Despesas',type:'bar',barMaxWidth:26,data:D.mensal.map(m=>m.despesas),itemStyle:{color:'#ef4444',borderRadius:[5,5,0,0]}},
+    {name:'Resultado',type:'bar',barMaxWidth:26,data:D.mensal.map(m=>({value:m.resultado,itemStyle:{color:m.resultado<0?'#fca5a5':'#16c79a',borderRadius:m.resultado<0?[0,0,5,5]:[5,5,0,0]}})),itemStyle:{color:'#16c79a'}}]});
+addEventListener('resize',()=>{pie.resize();mes.resize();});
+</script>{% endif %}
+{% endblock %}

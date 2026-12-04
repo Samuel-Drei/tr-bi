@@ -12,13 +12,19 @@ Class-based views
     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
 Including another URLconf
     1. Import the include() function: from django.urls import include, path
+
+from dados import pwa
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from dados import pwa
+
 urlpatterns = [
+    path('sw.js', pwa.service_worker, name='sw'),
+    path('manifest.webmanifest', pwa.manifest, name='manifest'),
     path('admin/', admin.site.urls),
     path('entrar/', auth_views.LoginView.as_view(template_name='dados/login.html'), name='login'),
     path('sair/', auth_views.LogoutView.as_view(), name='logout'),

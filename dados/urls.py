@@ -7,6 +7,7 @@ urlpatterns = [
     path("vendas/", paginas.vendas, name="vendas"),
     path("estoque/", paginas.estoque, name="estoque"),
     path("financeiro/", paginas.financeiro, name="financeiro"),
+    path("despesas/", paginas.despesas, name="despesas"),
     path("equipe/", paginas.equipe, name="equipe"),
     path("clientes/", paginas.clientes, name="clientes"),
     path("notas/", paginas.notas, name="notas"),
