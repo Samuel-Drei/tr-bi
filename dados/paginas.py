@@ -12,6 +12,7 @@ from django.db.models import F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
+from .fontes import ROTULO, tipo_via_crm
 from .models import (Cliente, Dre, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
                      VendaCanal, VendasVendedorMes)
 from .views import MES, MES_LONGO, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
@@ -362,12 +363,12 @@ def notas(request):
 
 # ---------------------------------------------------------------------------------- importar
 ACEITOS = [
-    ("Histórico de estoque (.XLS)", "Todos os veículos que passaram pela loja, com datas de compra e venda."),
-    ("Lista Gerencial de Estoque com Margem (.XLS)", "Posição atual do estoque com custo e preço de venda."),
-    ("Lista de Impostos Veículos Vendidos (.XLS)", "Notas de venda com valores e impostos."),
-    ("Vendas Mensais por Vendedor (.PDF)", "Quantidade de vendas por vendedor e origem."),
-    ("Relatório Canal de Venda (.PDF)", "Canal de cada venda (loja, internet…)."),
-    ("Exportação de clientes (.XLSX)", "Cadastro de clientes e fornecedores."),
+    ("Histórico de estoque (.XLS)", "Todos os veículos que passaram pela loja, com datas de compra e venda.", "historico_estoque"),
+    ("Lista Gerencial de Estoque com Margem (.XLS)", "Posição atual do estoque com custo e preço de venda.", "estoque_margem"),
+    ("Lista de Impostos Veículos Vendidos (.XLS)", "Notas de venda com valores e impostos.", "impostos"),
+    ("Vendas Mensais por Vendedor (.PDF)", "Quantidade de vendas por vendedor e origem.", "vendas_vendedor"),
+    ("Relatório Canal de Venda (.PDF)", "Canal de cada venda (loja, internet…).", "canal_venda"),
+    ("Exportação de clientes (.XLSX)", "Cadastro de clientes e fornecedores.", "clientes"),
 ]
 
 
@@ -390,13 +391,17 @@ def importar(request):
                     resultados.append({"arquivo": f.name, "icone": "✓", "cls": "c-ok", "msg": f"{tipo}: {n} linhas importadas."})
                 elif status == "ja_importado":
                     resultados.append({"arquivo": f.name, "icone": "=", "cls": "c-warn", "msg": "Arquivo já importado antes (marque “reimportar” para refazer)."})
+                elif status == "via_crm":
+                    resultados.append({"arquivo": f.name, "icone": "!", "cls": "c-warn",
+                                       "msg": f"{ROTULO.get(tipo, tipo)} entra pelo CRM, não pelo BI. Importe esse relatório no CRM; nada foi gravado aqui."})
                 else:
                     resultados.append({"arquivo": f.name, "icone": "✕", "cls": "c-bad", "msg": "Tipo de relatório não reconhecido pelo nome do arquivo."})
             except Exception as e:  # relatório fora do formato esperado
                 resultados.append({"arquivo": f.name, "icone": "✕", "cls": "c-bad", "msg": f"Falha ao ler: {type(e).__name__}: {e}"[:300]})
             finally:
                 os.unlink(tmp.name)
-    return render(request, "dados/importar.html", {"ativo": "importar", "resultados": resultados, "aceitos": ACEITOS,
+    aceitos = [(nome, desc, tipo_via_crm(tipo)) for nome, desc, tipo in ACEITOS]
+    return render(request, "dados/importar.html", {"ativo": "importar", "resultados": resultados, "aceitos": aceitos,
                                                     "historico": Importacao.objects.all()[:15]})
 
 

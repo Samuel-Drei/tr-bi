@@ -11,6 +11,7 @@ import pandas as pd
 from django.db import transaction
 from lxml import etree
 
+from .fontes import tipo_via_crm
 from .models import (Cliente, EstoqueSnapshot, NotaVenda, Veiculo,
                      VendaCanal, VendasVendedorMes)
 
@@ -256,7 +257,8 @@ def detectar(nome):
 def importar_arquivo(caminho, nome=None, forcar=False):
     """Importa um arquivo e registra no histórico. Devolve (status, tipo, linhas).
 
-    status: 'ok' | 'ja_importado' | 'desconhecido'
+    status: 'ok' | 'ja_importado' | 'desconhecido' | 'via_crm'
+    ('via_crm': a tabela é uma visão do CRM, então o relatório entra pelo CRM e nada é gravado aqui)
     """
     import hashlib
     from pathlib import Path
@@ -267,6 +269,8 @@ def importar_arquivo(caminho, nome=None, forcar=False):
     tipo, fn = detectar(nome)
     if not fn:
         return "desconhecido", None, 0
+    if tipo_via_crm(tipo):  # visão do CRM: não tenta gravar (delete/bulk_create falhariam)
+        return "via_crm", tipo, 0
     h = hashlib.sha256(Path(caminho).read_bytes()).hexdigest()
     if not forcar and Importacao.objects.filter(sha256=h).exists():
         return "ja_importado", tipo, 0
