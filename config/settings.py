@@ -165,6 +165,8 @@ if not DEBUG:
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")  # só no servidor: nunca em template/JS/log
 CRM_URL = os.environ.get("CRM_URL", "")
+# Card "Atualizar dados" do menu lateral: escondido por enquanto (o código continua). MOSTRAR_CARD_ATUALIZAR=1 volta a exibir.
+MOSTRAR_CARD_ATUALIZAR = os.environ.get("MOSTRAR_CARD_ATUALIZAR", "0") == "1"
 LOJA_NOME = os.environ.get("LOJA_NOME", "TR Motors")
 LOJA_LOCAL = os.environ.get("LOJA_LOCAL", "Primavera do Leste · MT")
 

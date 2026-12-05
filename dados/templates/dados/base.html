@@ -42,6 +42,7 @@
       <a href="/admin/"><i data-lucide="settings"></i>Administração</a>
       {% endif %}
     </nav>
+    {% if mostrar_card_atualizar %}{# escondido por enquanto; MOSTRAR_CARD_ATUALIZAR=1 no .env volta a exibir #}
     <div class="upgrade">
       <div class="gem"><i data-lucide="database" style="width:15px;height:15px"></i></div>
       <b>Atualizar dados</b>
@@ -49,6 +50,15 @@
       {% if user.is_staff %}<a href="{% url 'importar' %}">Importar relatórios →</a>{% endif %}
       <small>Última importação: {{ ultima_importacao|default:"—" }}</small>
     </div>
+    {% endif %}
+    {% if mostrar_crm %}
+    <div class="upgrade side-crm">
+      <div class="gem"><i data-lucide="external-link" style="width:15px;height:15px"></i></div>
+      <b>CRM</b>
+      <p>Abra o CRM da loja já logado, sem digitar senha.</p>
+      <a href="{% url 'abrir_crm' %}" target="_blank" rel="noopener noreferrer">Entrar no CRM →</a>
+    </div>
+    {% endif %}
   </aside>
 
   <div class="main">
@@ -57,7 +67,6 @@
       <form class="search" action="{% url 'buscar' %}" method="get"><i data-lucide="search" style="width:16px;height:16px"></i>
         <input name="q" value="{{ q_busca|default:'' }}" placeholder="Buscar placa, modelo, cliente ou vendedor…"></form>
       <div class="sp"></div>
-      {% if mostrar_crm %}<a class="crm-btn" href="{% url 'abrir_crm' %}" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" style="width:15px;height:15px"></i>Abrir CRM</a>{% endif %}
       <div class="notif" id="notif">
         <button class="bell" type="button" id="bell" aria-haspopup="true" aria-expanded="false" aria-label="Notificações"><i data-lucide="bell" style="width:20px;height:20px"></i>{% if alertas %}<i>{{ alertas }}</i>{% endif %}</button>
         <div class="notif-pop" id="notif-pop" role="menu">

@@ -131,17 +131,19 @@ Em produção o painel lê o banco do CRM no Supabase (projeto `tr-crm2`, schema
 
 - **Vêm do CRM (views somente leitura):** `dados_veiculo`, `dados_estoquesnapshot`, `dados_vendasvendedormes` e `dados_vendacanal`. Estoque, veículos e vendas por vendedor entram pelo CRM, e a página **Importar dados** não grava nessas tabelas.
 - **Continuam pela importação do BI:** notas fiscais, clientes e fechamento mensal.
+- A tela **Importar dados** recusa, com aviso, os relatórios que o CRM fornece (a tabela é uma visão): o BI detecta isso sozinho e não grava nada.
 - A aba **Por Canal** do Painel fica oculta enquanto `dados_vendacanal` estiver vazia e volta sozinha quando o relatório "Canal de Venda" chegar.
 - Subir com Traefik: `docker compose -f docker-compose.vps.yml up -d --build`.
 
 ### Botão "Abrir CRM" (login automático)
 
-Usuários do grupo **Donos** veem o botão **Abrir CRM** no topo do painel. Ele abre `/abrir-crm`, que pede ao Supabase Auth um link mágico de uso único (Admin API) para o e-mail do usuário e redireciona para ele. O dono cai no CRM já logado.
+Usuários do grupo **Donos** veem o botão **Entrar no CRM** no menu lateral, no lugar do card "Atualizar dados". Ele abre `/abrir-crm`, que pede ao Supabase Auth um link mágico de uso único (Admin API) para o e-mail do usuário e redireciona para ele. O dono cai no CRM já logado.
 
 - Variáveis no `.env` da VPS (não versionar): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `CRM_URL`. A chave `service_role` fica só no servidor e nunca vai a template, JavaScript ou log. Sem ela o botão fica oculto.
 - O e-mail do usuário do BI precisa ser o mesmo de uma conta **ativa** no CRM. Nenhuma conta é criada automaticamente (o `generate_link` do Supabase criaria o usuário, por isso o BI consulta antes). Sem conta, o usuário vê um aviso.
 - O link gerado funciona como senha temporária: não é registrado em log, a página não é guardada em cache e o destino é validado.
 - O grupo `Donos` é criado pelo comando `preparar`. Adicione os usuários em **Administração → Grupos**.
+- O card "Atualizar dados" do menu lateral está escondido; `MOSTRAR_CARD_ATUALIZAR=1` no `.env` volta a exibi-lo.
 - Testes: `python manage.py test dados` (`dados/test_crm.py`).
 
 ---

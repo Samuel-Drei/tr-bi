@@ -93,6 +93,19 @@ class AbrirCrmTests(TestCase):
             self.client.force_login(self.dono)
             self.assertNotContains(self.client.get(reverse("painel")), "abrir-crm")
 
+    def test_card_atualizar_dados_escondido_e_botao_crm_no_lugar(self):
+        self.client.force_login(self.dono)
+        pag = self.client.get(reverse("painel"))
+        self.assertNotContains(pag, "Atualizar dados")                      # card escondido por padrão
+        self.assertContains(pag, "Entrar no CRM")                           # botão do CRM no lugar
+        self.assertNotContains(pag, 'class="crm-btn"')                      # não fica mais no topo
+        with override_settings(MOSTRAR_CARD_ATUALIZAR=True):                # o código continua: volta com a flag
+            self.assertContains(self.client.get(reverse("painel")), "Atualizar dados")
+
+    def test_botao_crm_do_menu_nao_aparece_para_quem_nao_e_dono(self):
+        self.client.force_login(self.outro)
+        self.assertNotContains(self.client.get(reverse("painel")), "Entrar no CRM")
+
     def test_chave_nunca_aparece_na_pagina(self):
         self.client.force_login(self.dono)
         self.assertNotContains(self.client.get(reverse("painel")), "chave-teste")
