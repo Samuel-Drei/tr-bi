@@ -1,0 +1,64 @@
+{% with o=origem %}
+<form class="filtros" method="get">
+  {% if p %}<input type="hidden" name="p" value="{{ p }}">{% endif %}{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  <select name="om" onchange="this.form.submit()" aria-label="Mês">
+    {% for v, t in o.meses %}<option value="{{ v }}"{% if v == o.om %} selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <span class="dre-nota">Origem pelo relatório Canal de Venda do Revenda Mais</span>
+</form>
+
+<div class="mk">
+  <div class="card"><small>Vendas em {{ o.mes_rotulo }}</small><b>{{ o.total }}</b>
+    <em class="{% if o.delta >= 0 %}pos{% else %}neg{% endif %}">{% if o.delta >= 0 %}↑{% else %}↓{% endif %} {{ o.delta|stringformat:"+d"|cut:"+"|cut:"-" }} vs {{ o.ant_rotulo }} ({{ o.total_ant }})</em></div>
+  {% if o.lider %}<div class="card"><small>Principal origem</small><b>{{ o.lider.nome }}</b><em>{{ o.lider.qtd }} vendas · {{ o.lider.pct }}%</em></div>{% endif %}
+  {% for x in o.origens %}{% if x.nome == "Lead tráfego pago" %}<div class="card"><small>Lead tráfego pago</small><b>{{ x.qtd }}</b><em>{{ x.pct }}% das vendas · {{ x.ant }} no mês anterior</em></div>{% endif %}{% endfor %}
+  {% for x in o.origens %}{% if x.nome == "Indicação" %}<div class="card"><small>Indicação</small><b>{{ x.qtd }}</b><em>{{ x.pct }}% das vendas · {{ x.ant }} no mês anterior</em></div>{% endif %}{% endfor %}
+  <div class="card"><small>Clientes recorrentes</small>
+    {% if o.rec.compradores %}<b>{{ o.rec.recorrentes }} de {{ o.rec.compradores }}</b><em>{{ o.rec.pct }} já tinham comprado antes{% if o.rec.parcial %} · cadastro até {{ o.rec.ate }}{% endif %}</em>
+    {% else %}<b>—</b><em>{% if o.rec.ate %}cadastro de clientes vai até {{ o.rec.ate }}{% else %}sem cadastro de clientes{% endif %}</em>{% endif %}</div>
+</div>
+
+<div class="dre-g">
+  <article class="card"><h3>De onde vieram as vendas</h3><p class="dre-sub">{{ o.mes_rotulo }} · da maior para a menor origem</p>
+    <ul class="rank">{% for x in o.origens %}
+      <li><div class="rk-l"><span><b>{{ forloop.counter }}.</b> {{ x.nome }}</span><span class="rk-v"><b>{{ x.qtd }}</b> <em>{{ x.pct }}% · mês anterior {{ x.ant }}</em></span></div>
+        <div class="rk-b"><i style="width:{% widthratio x.qtd o.origens.0.qtd 100 %}%;background:{{ x.cor }}"></i></div></li>
+    {% empty %}<li>Sem vendas no mês.</li>{% endfor %}</ul>
+    {% if o.canais %}<details class="dre-det"><summary>Canais do relatório</summary>
+      <ul>{% for c, n in o.canais %}<li><span>{{ c }}</span><b>{{ n }}</b></li>{% endfor %}</ul></details>{% endif %}
+  </article>
+  <div class="dre-col">
+    <article class="card"><h3>Participação</h3><div id="o-pie" style="height:230px"></div></article>
+  </div>
+</div>
+
+<article class="card" style="margin-bottom:16px"><h3>Origem das vendas por mês</h3><p class="dre-sub">Últimos 12 meses</p><div id="o-mes" style="height:280px"></div></article>
+
+{% if o.vendedores %}
+<article class="card tabela" style="margin-bottom:16px">
+  <table>
+    <thead><tr><th>Vendedor · {{ o.mes_rotulo }}</th><th class="r">Vendas</th>{% for n in o.nomes %}<th class="r">{{ n }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for v in o.vendedores %}<tr><td>{{ v.nome }}</td><td class="r"><b>{{ v.tot }}</b></td>{% for q in v.o %}<td class="r{% if not q %} zero{% endif %}">{{ q }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</article>
+{% endif %}
+{{ o.origens|json_script:"d-or" }}{{ o.grafico|json_script:"d-om" }}
+<script>
+(function(){
+  const O=JSON.parse(document.getElementById('d-or').textContent), M=JSON.parse(document.getElementById('d-om').textContent);
+  const tip={backgroundColor:'#17140f',borderWidth:0,textStyle:{color:'#fff',fontSize:12}};
+  const pie=echarts.init(document.getElementById('o-pie'));
+  pie.setOption({tooltip:{...tip,formatter:p=>`${p.name}<br><b>${p.value} vendas</b> · ${Math.round(p.percent)}%`},
+    legend:{orient:'vertical',right:0,top:'middle',itemWidth:9,itemHeight:9,textStyle:{color:'#5f5846',fontSize:11}},
+    series:[{type:'pie',radius:['55%','88%'],center:['32%','50%'],label:{show:false},itemStyle:{borderColor:'#fff',borderWidth:3,borderRadius:5},
+      data:O.map(o=>({name:o.nome,value:o.qtd,itemStyle:{color:o.cor}}))}]});
+  const ch=echarts.init(document.getElementById('o-mes'));
+  ch.setOption({grid:{left:30,right:8,top:56,bottom:24},legend:{top:0,left:0,itemWidth:10,itemHeight:10,textStyle:{color:'#5f5846',fontSize:11}},
+    tooltip:{...tip,trigger:'axis'},
+    xAxis:{type:'category',data:M.labels,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:'#9a927f'}},
+    yAxis:{type:'value',axisLabel:{color:'#9a927f'},splitLine:{lineStyle:{color:'#f1ece0'}}},
+    series:M.series.map((s,i)=>({name:s.name,type:'bar',stack:'t',barMaxWidth:34,data:s.data,itemStyle:{color:s.cor,borderRadius:i===M.series.length-1?[5,5,0,0]:0}}))});
+  addEventListener('resize',()=>{pie.resize();ch.resize();});
+})();
+</script>
+{% endwith %}

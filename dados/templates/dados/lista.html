@@ -7,6 +7,9 @@
   {% if acao %}<a class="btn" href="{{ acao.url }}">{{ acao.texto }}</a>{% endif %}
 </section>
 
+{% if origem %}{% include "dados/_origem.html" %}{% endif %}
+{% if titulo_tabela %}<h2 class="sec-t">{{ titulo_tabela }}</h2>{% endif %}
+
 {% if filtros %}
 <form class="filtros" method="get">
   {% if filtros.periodo %}

@@ -3,7 +3,7 @@ import csv
 import os
 import tempfile
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -13,7 +13,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from .models import (Cliente, Dre, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
-                     VendasVendedorMes)
+                     VendaCanal, VendasVendedorMes)
 from .views import MES, MES_LONGO, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
 
 staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url="login")
@@ -104,8 +104,88 @@ def vendas(request):
 
     cols = [("Data", ""), ("Veículo", ""), ("Placa", ""), ("Tipo", ""), ("Compra", "r"), ("Venda", "r"),
             ("Impostos", "r"), ("Lucro bruto", "r"), ("Margem", "r")]
-    return _lista(request, "vendas", "Vendas", "Vendas com nota fiscal emitida, com custo, impostos e lucro de cada veículo.",
-                  cols, qs, row, kpis, {"periodo": True, "busca": "Buscar modelo ou placa"}, "vendas")
+    return _lista(request, "vendas", "Vendas", "Vendas do mês e de onde vieram; abaixo, as notas fiscais com custo, impostos e lucro.",
+                  cols, qs, row, kpis, {"periodo": True, "busca": "Buscar modelo ou placa"}, "vendas",
+                  extra={"origem": _origem_vendas(request), "titulo_tabela": "Vendas com nota fiscal"})
+
+
+# origem das vendas: canais do relatório "Canal de Venda" do Revenda Mais agrupados
+ORIGENS = [
+    ("Showroom", "#f5a623", ("VISITA A LOJA",)),
+    ("Lead tráfego pago", "#8b5cf6", ("ANÚNCIO PATROCINADO - TRÁFEGO PAGO", "MARKETPLACE FACEBOOK")),
+    ("Internet", "#2f9bff", ("INTERNET",)),
+    ("Indicação", "#16c79a", ("INDICAÇÃO DE AMIGO", "INDICAÇÃO DE FUNCIONÁRIO")),
+    ("Telefone", "#1f2937", ("POR TELEFONE",)),
+    ("Feirão", "#fb7185", ("FEIRÃO",)),
+]
+
+
+def _origem(canal):
+    c = (canal or "").strip().upper()
+    for nome, _cor, canais in ORIGENS:
+        if c in canais:
+            return nome
+    return "Outros"
+
+
+def _origem_vendas(request):
+    """Vendas do mês por origem (Canal de Venda), evolução mensal e clientes recorrentes."""
+    vendas = list(VendaCanal.objects.values_list("dt_venda", "canal", "vendedor"))
+    if not vendas:
+        return None
+    meses = sorted({date(d.year, d.month, 1) for d, _, _ in vendas})
+    om = request.GET.get("om") or meses[-1].isoformat()
+    try:
+        mes = date.fromisoformat(om)
+    except ValueError:
+        mes = meses[-1]
+    ant = date(mes.year - (mes.month == 1), (mes.month - 2) % 12 + 1, 1)
+    cores = {n: c for n, c, _ in ORIGENS} | {"Outros": "#c9bfa5"}
+    nomes = [n for n, _, _ in ORIGENS] + ["Outros"]
+
+    por_mes = defaultdict(lambda: defaultdict(int))
+    canais_mes = defaultdict(int)
+    vend_mes = defaultdict(lambda: defaultdict(int))
+    for d, canal, vend in vendas:
+        m = date(d.year, d.month, 1)
+        o = _origem(canal)
+        por_mes[m][o] += 1
+        if m == mes:
+            canais_mes[(canal or "—").strip().capitalize()] += 1
+            vend_mes[vend or "—"][o] += 1
+    atual, anterior = por_mes.get(mes, {}), por_mes.get(ant, {})
+    total, total_ant = sum(atual.values()), sum(anterior.values())
+    itens = sorted(([n, atual.get(n, 0)] for n in nomes if atual.get(n, 0)), key=lambda x: -x[1])
+    origens = [{"nome": n, "qtd": q, "pct": round(100 * q / total) if total else 0, "cor": cores[n],
+                "ant": anterior.get(n, 0)} for n, q in itens]
+
+    # recorrentes: clientes com 2+ compras cuja última compra caiu no mês (cadastro de clientes)
+    try:
+        cli = Cliente.objects.filter(dt_ultima_compra__year=mes.year, dt_ultima_compra__month=mes.month)
+        compradores, recorrentes = cli.count(), cli.filter(qtd_veiculos_comprados__gte=2).count()
+        cli_ate = Cliente.objects.order_by("-dt_ultima_compra").values_list("dt_ultima_compra", flat=True).first()
+    except Exception:
+        compradores = recorrentes = 0
+        cli_ate = None
+
+    ult = meses[-12:]
+    return {
+        "mes": mes, "mes_rotulo": f"{MES_LONGO[mes.month - 1].capitalize()}/{mes.year}",
+        "meses": [(m.isoformat(), f"{MES_LONGO[m.month - 1].capitalize()}/{m.year}") for m in reversed(meses)],
+        "om": mes.isoformat(), "total": total, "total_ant": total_ant, "delta": total - total_ant,
+        "ant_rotulo": f"{MES[ant.month - 1]}/{ant.year}", "origens": origens,
+        "canais": sorted(canais_mes.items(), key=lambda x: -x[1]),
+        "lider": origens[0] if origens else None,
+        "rec": {"compradores": compradores, "recorrentes": recorrentes, "pct": _pct(recorrentes, compradores),
+                "ate": cli_ate.strftime("%d/%m/%Y") if cli_ate else None,
+                "parcial": bool(cli_ate) and cli_ate < date(mes.year + (mes.month == 12), mes.month % 12 + 1, 1) - timedelta(days=1)},
+        "vendedores": sorted(({"nome": v.title(), "tot": sum(o.values()), "o": [o.get(n, 0) for n in nomes]} for v, o in vend_mes.items()),
+                             key=lambda x: -x["tot"]),
+        "nomes": nomes,
+        "grafico": {"labels": [f"{MES[m.month - 1]}/{str(m.year)[2:]}" for m in ult],
+                    "series": [{"name": n, "cor": cores[n], "data": [por_mes[m].get(n, 0) for m in ult]} for n in nomes
+                               if any(por_mes[m].get(n, 0) for m in ult)]},
+    }
 
 
 # ---------------------------------------------------------------------------------- estoque
