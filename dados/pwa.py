@@ -43,7 +43,7 @@ def service_worker(request):
 def manifest(request):
     nome = getattr(settings, "LOJA_NOME", "Painel")
     return JsonResponse({
-        "name": f"{nome} · Painel", "short_name": "TR BI", "lang": "pt-BR",
+        "name": nome, "short_name": nome, "lang": "pt-BR",  # só o nome da loja, sem sufixo
         "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#17140f", "theme_color": "#17140f",
         "icons": [
