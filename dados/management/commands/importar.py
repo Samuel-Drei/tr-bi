@@ -23,5 +23,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"?  ignorado (tipo desconhecido): {f.name}")
             elif status == "ja_importado":
                 self.stdout.write(f"=  já importado: {f.name}")
+            elif status == "via_crm":
+                self.stdout.write(self.style.WARNING(f"!  entra pelo CRM, não importado no BI ({tipo}): {f.name}"))
             else:
                 self.stdout.write(self.style.SUCCESS(f"+  {tipo}: {n} linhas  ({f.name})"))
