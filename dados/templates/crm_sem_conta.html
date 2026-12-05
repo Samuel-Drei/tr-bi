@@ -1,0 +1,9 @@
+{% extends "dados/base.html" %}
+{% block titulo %}CRM{% endblock %}
+{% block conteudo %}
+<div class="card" style="max-width:520px;margin:48px auto;padding:28px;text-align:center">
+  <h2 style="margin:0 0 10px">Abrir CRM</h2>
+  <p>{{ texto }}</p>
+  <p><a href="{% url 'painel' %}">← Voltar ao painel</a></p>
+</div>
+{% endblock %}

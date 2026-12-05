@@ -162,6 +162,9 @@ if not DEBUG:
     }
 
 # Identidade da loja exibida no painel (troque por variável de ambiente em cada instalação).
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")  # só no servidor: nunca em template/JS/log
+CRM_URL = os.environ.get("CRM_URL", "")
 LOJA_NOME = os.environ.get("LOJA_NOME", "TR Motors")
 LOJA_LOCAL = os.environ.get("LOJA_LOCAL", "Primavera do Leste · MT")
 

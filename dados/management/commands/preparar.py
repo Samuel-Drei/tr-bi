@@ -2,6 +2,7 @@
 import os
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
@@ -12,6 +13,7 @@ class Command(BaseCommand):
     help = "Cria o superusuário (DJANGO_SUPERUSER_*) e carrega dados de demonstração (SEED_DEMO=1)."
 
     def handle(self, **kw):
+        Group.objects.get_or_create(name="Donos")  # quem vê o botão "Abrir CRM"
         U = get_user_model()
         user, senha = os.environ.get("DJANGO_SUPERUSER_USERNAME"), os.environ.get("DJANGO_SUPERUSER_PASSWORD")
         if user and senha and not U.objects.filter(username=user).exists():

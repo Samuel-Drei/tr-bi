@@ -331,3 +331,6 @@ a.ibtn:active,button.ibtn:active{transform:scale(.94)}
 .dre-det ul{list-style:none;margin-top:8px;display:grid;gap:4px}
 .dre-det li{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0;color:var(--ink)}
 td.zero{color:#cfc7b4}
+.crm-btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 16px;border-radius:12px;background:#2f6bff;color:#fff;font-weight:600;font-size:14px;text-decoration:none;box-shadow:var(--shadow);margin-right:10px;white-space:nowrap}
+.crm-btn:hover{filter:brightness(1.08)}
+@media(max-width:700px){.crm-btn{padding:0 11px;font-size:0}.crm-btn i{margin:0}}

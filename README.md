@@ -125,6 +125,25 @@ python manage.py importar "<arquivo ou pasta>"
 | `SEED_DEMO=1` | carrega a loja fictícia se o banco estiver vazio |
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_ORIGINS` | domínios próprios, separados por vírgula |
 
+### Produção na VPS com Supabase (CRM integrado)
+
+Em produção o painel lê o banco do CRM no Supabase (projeto `tr-crm2`, schema `bi`), com o usuário `bi_painel` (`search_path=bi`, limite de 30 s por consulta). A conexão vem de `DATABASE_URL` no `.env` da VPS; sem ela o `docker-compose.vps.yml` usa o Postgres local, que fica como reserva.
+
+- **Vêm do CRM (views somente leitura):** `dados_veiculo`, `dados_estoquesnapshot`, `dados_vendasvendedormes` e `dados_vendacanal`. Estoque, veículos e vendas por vendedor entram pelo CRM, e a página **Importar dados** não grava nessas tabelas.
+- **Continuam pela importação do BI:** notas fiscais, clientes e fechamento mensal.
+- A aba **Por Canal** do Painel fica oculta enquanto `dados_vendacanal` estiver vazia e volta sozinha quando o relatório "Canal de Venda" chegar.
+- Subir com Traefik: `docker compose -f docker-compose.vps.yml up -d --build`.
+
+### Botão "Abrir CRM" (login automático)
+
+Usuários do grupo **Donos** veem o botão **Abrir CRM** no topo do painel. Ele abre `/abrir-crm`, que pede ao Supabase Auth um link mágico de uso único (Admin API) para o e-mail do usuário e redireciona para ele. O dono cai no CRM já logado.
+
+- Variáveis no `.env` da VPS (não versionar): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `CRM_URL`. A chave `service_role` fica só no servidor e nunca vai a template, JavaScript ou log. Sem ela o botão fica oculto.
+- O e-mail do usuário do BI precisa ser o mesmo de uma conta **ativa** no CRM. Nenhuma conta é criada automaticamente (o `generate_link` do Supabase criaria o usuário, por isso o BI consulta antes). Sem conta, o usuário vê um aviso.
+- O link gerado funciona como senha temporária: não é registrado em log, a página não é guardada em cache e o destino é validado.
+- O grupo `Donos` é criado pelo comando `preparar`. Adicione os usuários em **Administração → Grupos**.
+- Testes: `python manage.py test dados` (`dados/test_crm.py`).
+
 ---
 
 ## Limitações conhecidas

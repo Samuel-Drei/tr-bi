@@ -149,6 +149,8 @@ def painel(request):
     abas = {}
     for chave, titulo, dados in (("origem", "Por Origem", por_origem), ("canal", "Por Canal", por_canal),
                                  ("pessoa", "Por Cliente", por_pessoa)):
+        if chave == "canal" and not dados:  # sem relatório "Canal de Venda": esconde a aba
+            continue
         itens = top({k.title() if k.isupper() else k: v for k, v in dados.items()})
         tot = sum(v for _, v in itens)
         abas[chave] = {"titulo": titulo, "total": tot, "itens": [

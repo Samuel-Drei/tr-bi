@@ -24,3 +24,9 @@ media/
 .idea/
 .vscode/
 !.env.example
+
+# Backups locais da VPS (dumps com dados de clientes e envs antigos): nunca versionar
+backup/
+*.dump
+.render_url
+.supa_pass

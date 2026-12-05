@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import paginas, views
+from . import crm, paginas, views
 
 urlpatterns = [
     path("", views.painel, name="painel"),
@@ -13,4 +13,6 @@ urlpatterns = [
     path("notas/", paginas.notas, name="notas"),
     path("importar/", paginas.importar, name="importar"),
     path("buscar/", paginas.buscar, name="buscar"),
+    path("abrir-crm", crm.abrir_crm, name="abrir_crm"),
+    path("abrir-crm/", crm.abrir_crm),
 ]

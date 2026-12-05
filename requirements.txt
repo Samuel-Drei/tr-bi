@@ -6,3 +6,4 @@ pandas
 openpyxl
 lxml
 pdfplumber
+requests>=2.32

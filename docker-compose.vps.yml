@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: painel
+      POSTGRES_USER: painel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U painel"]
+      interval: 10s
+      retries: 5
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://painel:${POSTGRES_PASSWORD}@db:5432/painel?sslmode=disable}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DOMINIO}
+      DJANGO_CSRF_ORIGINS: https://${DOMINIO}
+      LOJA_NOME: ${LOJA_NOME}
+      LOJA_LOCAL: ${LOJA_LOCAL}
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD}
+      SEED_DEMO: ${SEED_DEMO}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      CRM_URL: ${CRM_URL:-}
+    networks: [internal, traefik-public]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-public
+      traefik.http.routers.paineltr.rule: Host(`${DOMINIO}`)
+      traefik.http.routers.paineltr.entrypoints: websecure
+      traefik.http.routers.paineltr.tls.certresolver: letsencryptresolver
+      traefik.http.services.paineltr.loadbalancer.server.port: "8000"
+networks:
+  internal:
+  traefik-public:
+    external: true
+volumes:
+  pgdata:
