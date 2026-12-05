@@ -37,6 +37,7 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", ".vercel.app", ".onrender.com", ".up.railway.app",
                  ".fly.dev", ".koyeb.app", ".herokuapp.com"] + [
     h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
+CSRF_FAILURE_VIEW = "dados.views.csrf_falhou"
 CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app", "https://*.onrender.com", "https://*.up.railway.app",
                         "https://*.fly.dev", "https://*.koyeb.app", "https://*.herokuapp.com"] + [
     o.strip() for o in os.environ.get("DJANGO_CSRF_ORIGINS", "").split(",") if o.strip()]

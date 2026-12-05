@@ -270,3 +270,19 @@ def painel(request):
         "data_estoque": data_ref.strftime("%d/%m/%Y") if data_ref else "—",
     }
     return render(request, "dados/painel.html", ctx)
+
+
+def csrf_falhou(request, reason=""):
+    """Formulário com código de segurança vencido (página aberta há muito tempo, login em outra aba,
+    servidor reiniciado). Em vez da página 403 do Django, volta para a tela certa com um aviso."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    if request.user.is_authenticated:
+        if request.path.rstrip("/").endswith("sair"):
+            from django.contrib.auth import logout
+            logout(request)
+            return redirect("login")
+        messages.warning(request, "A página estava desatualizada. Tente de novo.")
+        return redirect(request.path if not request.path.startswith("/admin") else "painel")
+    messages.warning(request, "A página de login estava desatualizada. Entre de novo.")
+    return redirect("login")
