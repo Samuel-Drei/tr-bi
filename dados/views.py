@@ -8,7 +8,7 @@ from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.shortcuts import render
 
-from .models import (EstoqueSnapshot, Importacao, NotaVenda, Veiculo, VendaCanal,
+from .models import (Dre, EstoqueSnapshot, Importacao, NotaVenda, Veiculo, VendaCanal,
                      VendasVendedorMes)
 
 MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
@@ -54,25 +54,67 @@ def soma_nf(ini_ym, fim_ym):
     return {"venda": v, "compra": c, "impostos": imp, "lucro": v - c - imp, "n": a["n"] or 0}
 
 
+def dre_mensal():
+    """Totais do DRE (Revenda Mais) por índice de mês: receita, custo dos veículos, margem, outras receitas,
+    despesas e resultado. Fonte oficial do faturamento enquanto não houver notas fiscais importadas."""
+    z = Decimal(0)
+    out = defaultdict(lambda: {"venda": z, "compra": z, "margem": z, "outras": z, "despesas": z, "n": 0})
+    try:
+        linhas = list(Dre.objects.filter(total=False).values_list("mes", "grupo", "conta", "valor"))
+    except Exception:  # tabela ausente (banco local sem DRE)
+        linhas = []
+    for mes, grupo, conta, valor in linhas:
+        d = out[ym(mes)]
+        if conta == "RECEITA COM VENDAS":
+            d["venda"] += valor
+        elif conta in ("ENTRADA DAS MERCADORIAS VENDIDAS", "CUSTO DE LANÇAMENTOS"):
+            d["compra"] -= valor
+        elif conta == "MARGEM BRUTA":
+            d["margem"] += valor
+        elif conta == "TOTAL DE VENDAS DO MÊS":
+            d["n"] += int(valor)
+        elif grupo == "Outras Receitas":
+            d["outras"] += valor
+        elif grupo == "Despesas":
+            d["despesas"] -= valor
+    for d in out.values():
+        d["lucro"] = d["margem"] + d["outras"] - d["despesas"]
+    return out
+
+
+def soma_dre(dre, ini_ym, fim_ym):
+    z = Decimal(0)
+    tot = {"venda": z, "compra": z, "margem": z, "outras": z, "despesas": z, "lucro": z, "n": 0, "meses": 0}
+    for m in range(ini_ym, fim_ym + 1):
+        if m in dre:
+            tot["meses"] += 1
+            for k in ("venda", "compra", "margem", "outras", "despesas", "lucro", "n"):
+                tot[k] += dre[m][k]
+    return tot
+
+
 @login_required
 def painel(request):
     p = request.GET.get("p", "mes")
     if p not in PERIODOS:
         p = "mes"
 
-    ultima = NotaVenda.objects.order_by("-dt_venda").values_list("dt_venda", flat=True).first() or date.today()
-    ref = ym(ultima)
+    # referência: último mês com vendas (relatório por vendedor); o mês corrente ainda não fechou
+    dre = dre_mensal()
+    ult_v = VendasVendedorMes.objects.order_by("-ano", "-mes").values_list("ano", "mes").first()
+    ref = ult_v[0] * 12 + ult_v[1] - 1 if ult_v else ym(date.today())
+    ultima = ym_to_date(ref)
     meses_p = PERIODOS[p] or (ultima.month)
     ini, fim = ref - meses_p + 1, ref
     ini_ant, fim_ant = ini - meses_p, ini - 1
 
-    atual, anterior = soma_nf(ini, fim), soma_nf(ini_ant, fim_ant)
+    atual, anterior = soma_dre(dre, ini, fim), soma_dre(dre, ini_ant, fim_ant)
 
-    # séries mensais (todos os meses com dados) -------------------------------------------------
-    primeiro = NotaVenda.objects.order_by("dt_venda").values_list("dt_venda", flat=True).first() or ultima
-    serie_meses = list(range(ym(primeiro), ref + 1))
-    mensal = {m: soma_nf(m, m) for m in serie_meses}
-    rot = [f"{MES[m % 12]}" for m in serie_meses]
+    # séries mensais (meses com DRE até a referência) -------------------------------------------
+    meses_dre = sorted(m for m in dre if m <= ref and dre[m]["venda"])
+    serie_meses = list(range(meses_dre[0], ref + 1)) if meses_dre else [ref]
+    mensal = {m: soma_dre(dre, m, m) for m in serie_meses}
+    rot = [f"{MES[m % 12]}/{str(m // 12)[2:]}" for m in serie_meses]
 
     # estoque ----------------------------------------------------------------------------------
     data_ref = EstoqueSnapshot.objects.order_by("-data_ref").values_list("data_ref", flat=True).first()
@@ -158,22 +200,21 @@ def painel(request):
             for i, (n, v) in enumerate(itens)]}
 
     # últimas movimentações ---------------------------------------------------------------------
+    from .paginas import _origem  # import tardio: paginas importa este módulo
     mov = []
-    for n in NotaVenda.objects.filter(cfop__in=["5102", "1102"]).order_by("-dt_venda", "-id")[:4]:
-        venda = n.cfop == "5102"
-        mov.append({"titulo": n.modelo.title()[:30], "sub": f"{'Venda' if venda else 'Compra'} · {n.placa}",
-                    "valor": ("+ " if venda else "- ") + brl(n.valor_venda if venda else n.valor_compra),
-                    "tipo": "pos" if venda else "neg", "data": n.dt_venda.strftime("%d/%m/%Y")})
+    for v in VendaCanal.objects.order_by("-dt_venda", "-id")[:4]:
+        mov.append({"titulo": v.modelo.title()[:30], "sub": f"Venda · {v.placa} · {v.vendedor.title().split(' ')[0]}",
+                    "valor": _origem(v.canal), "tipo": "pos", "data": v.dt_venda.strftime("%d/%m/%Y")})
 
-    vendas_total_nf = atual["n"]
-    cobertura = f"{vendas_total_nf} de {total_p}" if total_p else str(vendas_total_nf)
+    def sem(k):  # período sem DRE carregado
+        return None if not atual["meses"] else brl(atual[k], True)
     kpis = [
-        {"nome": "Faturamento (c/ NF)", "valor": brl(atual["venda"], True), "delta": delta(atual["venda"], anterior["venda"]),
+        {"nome": "Faturamento", "valor": sem("venda") or "—", "delta": delta(atual["venda"], anterior["venda"]) if anterior["meses"] == atual["meses"] else None,
          "serie": [float(mensal[m]["venda"]) for m in serie_meses], "cor": "#16c79a", "icone": "badge-dollar-sign", "tom": "indigo", "sobe_bom": True},
-        {"nome": "Custo dos veículos", "valor": brl(atual["compra"], True), "delta": delta(atual["compra"], anterior["compra"]),
-         "serie": [float(mensal[m]["compra"]) for m in serie_meses], "cor": "#ef4444", "icone": "car", "tom": "red", "sobe_bom": False},
-        {"nome": "Lucro bruto", "valor": brl(atual["lucro"], True), "delta": delta(atual["lucro"], anterior["lucro"]),
-         "serie": [float(mensal[m]["lucro"]) for m in serie_meses], "cor": "#f5a623", "icone": "trending-up", "tom": "indigo", "sobe_bom": True},
+        {"nome": "Margem bruta", "valor": sem("margem") or "—", "delta": delta(atual["margem"], anterior["margem"]) if anterior["meses"] == atual["meses"] else None,
+         "serie": [float(mensal[m]["margem"]) for m in serie_meses], "cor": "#f5a623", "icone": "trending-up", "tom": "indigo", "sobe_bom": True},
+        {"nome": "Lucro (após despesas)", "valor": sem("lucro") or "—", "delta": delta(atual["lucro"], anterior["lucro"]) if anterior["meses"] == atual["meses"] else None,
+         "serie": [float(mensal[m]["lucro"]) for m in serie_meses], "cor": "#0e9f78", "icone": "wallet", "tom": "indigo", "sobe_bom": True},
         {"nome": "Estoque atual", "valor": brl(custo_est, True), "chip": f"{n_est} veículos",
          "serie": ent_serie, "cor": "#f5a524", "icone": "warehouse", "tom": "orange", "sobe_bom": True,
          "sub": f"{dias_med} dias em média"},
@@ -192,11 +233,13 @@ def painel(request):
         w.writerow(["Comparado com", f"{MES[ini_ant % 12]}/{ini_ant // 12} a {MES[fim_ant % 12]}/{fim_ant // 12}"])
         w.writerow([])
         w.writerow(["Indicador", "Período", "Período anterior"])
-        w.writerow(["Faturamento (com NF)", num(atual["venda"]), num(anterior["venda"])])
+        w.writerow(["Faturamento (DRE)", num(atual["venda"]), num(anterior["venda"])])
         w.writerow(["Custo dos veículos", num(atual["compra"]), num(anterior["compra"])])
-        w.writerow(["Impostos", num(atual["impostos"]), num(anterior["impostos"])])
-        w.writerow(["Lucro bruto", num(atual["lucro"]), num(anterior["lucro"])])
-        w.writerow(["Vendas com nota fiscal", atual["n"], anterior["n"]])
+        w.writerow(["Margem bruta", num(atual["margem"]), num(anterior["margem"])])
+        w.writerow(["Outras receitas", num(atual["outras"]), num(anterior["outras"])])
+        w.writerow(["Despesas", num(atual["despesas"]), num(anterior["despesas"])])
+        w.writerow(["Lucro após despesas", num(atual["lucro"]), num(anterior["lucro"])])
+        w.writerow(["Vendas (DRE)", atual["n"], anterior["n"]])
         w.writerow(["Vendas (relatório por vendedor)", total_p, total_ant])
         w.writerow(["Estoque atual (custo)", num(custo_est), ""])
         w.writerow(["Veículos em estoque", n_est, ""])
@@ -218,7 +261,8 @@ def painel(request):
         "grafico": {"labels": rot, "receita": [float(mensal[m]["venda"]) for m in serie_meses],
                     "custo": [float(mensal[m]["compra"]) for m in serie_meses],
                     "lucro": [float(mensal[m]["lucro"]) for m in serie_meses]},
-        "cobertura": cobertura, "total_vendas": total_p,
+        "dre_meses": f"{rot[0]} a {rot[-1]}" if meses_dre else None, "total_vendas": total_p,
+        "lucro_serie": [float(mensal[m]["lucro"]) for m in serie_meses],
         "saude": {"score": score, "selo": selo, "comp": comp, "parados": len(parados),
                   "parados_valor": brl(parados_valor, True), "tem": bool(n_est)},
         "vendedores": vend_rows, "abas": abas, "mov": mov,

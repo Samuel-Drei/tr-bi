@@ -73,6 +73,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, forcar, semente, **kw):
+        from django.db import connection
+        if connection.vendor != "sqlite":
+            raise CommandError("Demonstração só em banco local (SQLite). Este banco é o de produção.")
         if (Importacao.objects.exists() or Veiculo.objects.exists()) and not forcar:
             raise CommandError("Já existem dados neste banco. Use --forcar para apagá-los e gerar a demonstração.")
         for m in (NotaVenda, EstoqueSnapshot, VendasVendedorMes, VendaCanal, Fechamento, Cliente, Veiculo, Importacao):

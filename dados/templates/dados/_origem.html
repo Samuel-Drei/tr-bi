@@ -13,9 +13,6 @@
   {% if o.lider %}<div class="card"><small>Principal origem</small><b>{{ o.lider.nome }}</b><em>{{ o.lider.qtd }} vendas · {{ o.lider.pct }}%</em></div>{% endif %}
   {% for x in o.origens %}{% if x.nome == "Lead tráfego pago" %}<div class="card"><small>Lead tráfego pago</small><b>{{ x.qtd }}</b><em>{{ x.pct }}% das vendas · {{ x.ant }} no mês anterior</em></div>{% endif %}{% endfor %}
   {% for x in o.origens %}{% if x.nome == "Indicação" %}<div class="card"><small>Indicação</small><b>{{ x.qtd }}</b><em>{{ x.pct }}% das vendas · {{ x.ant }} no mês anterior</em></div>{% endif %}{% endfor %}
-  <div class="card"><small>Clientes recorrentes</small>
-    {% if o.rec.compradores %}<b>{{ o.rec.recorrentes }} de {{ o.rec.compradores }}</b><em>{{ o.rec.pct }} já tinham comprado antes{% if o.rec.parcial %} · cadastro até {{ o.rec.ate }}{% endif %}</em>
-    {% else %}<b>—</b><em>{% if o.rec.ate %}cadastro de clientes vai até {{ o.rec.ate }}{% else %}sem cadastro de clientes{% endif %}</em>{% endif %}</div>
 </div>
 
 <div class="dre-g">

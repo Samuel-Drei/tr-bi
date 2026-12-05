@@ -3,7 +3,7 @@ import csv
 import os
 import tempfile
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -106,7 +106,8 @@ def vendas(request):
             ("Impostos", "r"), ("Lucro bruto", "r"), ("Margem", "r")]
     return _lista(request, "vendas", "Vendas", "Vendas do mês e de onde vieram; abaixo, as notas fiscais com custo, impostos e lucro.",
                   cols, qs, row, kpis, {"periodo": True, "busca": "Buscar modelo ou placa"}, "vendas",
-                  extra={"origem": _origem_vendas(request), "titulo_tabela": "Vendas com nota fiscal"})
+                  extra={"origem": _origem_vendas(request), "titulo_tabela": "Vendas com nota fiscal"},
+                  vazio="Nenhuma nota fiscal importada. Importe a Lista de Impostos de Veículos Vendidos do Revenda Mais.")
 
 
 # origem das vendas: canais do relatório "Canal de Venda" do Revenda Mais agrupados
@@ -129,7 +130,7 @@ def _origem(canal):
 
 
 def _origem_vendas(request):
-    """Vendas do mês por origem (Canal de Venda), evolução mensal e clientes recorrentes."""
+    """Vendas do mês por origem (Canal de Venda) e evolução mensal."""
     vendas = list(VendaCanal.objects.values_list("dt_venda", "canal", "vendedor"))
     if not vendas:
         return None
@@ -159,15 +160,6 @@ def _origem_vendas(request):
     origens = [{"nome": n, "qtd": q, "pct": round(100 * q / total) if total else 0, "cor": cores[n],
                 "ant": anterior.get(n, 0)} for n, q in itens]
 
-    # recorrentes: clientes com 2+ compras cuja última compra caiu no mês (cadastro de clientes)
-    try:
-        cli = Cliente.objects.filter(dt_ultima_compra__year=mes.year, dt_ultima_compra__month=mes.month)
-        compradores, recorrentes = cli.count(), cli.filter(qtd_veiculos_comprados__gte=2).count()
-        cli_ate = Cliente.objects.order_by("-dt_ultima_compra").values_list("dt_ultima_compra", flat=True).first()
-    except Exception:
-        compradores = recorrentes = 0
-        cli_ate = None
-
     ult = meses[-12:]
     return {
         "mes": mes, "mes_rotulo": f"{MES_LONGO[mes.month - 1].capitalize()}/{mes.year}",
@@ -176,9 +168,6 @@ def _origem_vendas(request):
         "ant_rotulo": f"{MES[ant.month - 1]}/{ant.year}", "origens": origens,
         "canais": sorted(canais_mes.items(), key=lambda x: -x[1]),
         "lider": origens[0] if origens else None,
-        "rec": {"compradores": compradores, "recorrentes": recorrentes, "pct": _pct(recorrentes, compradores),
-                "ate": cli_ate.strftime("%d/%m/%Y") if cli_ate else None,
-                "parcial": bool(cli_ate) and cli_ate < date(mes.year + (mes.month == 12), mes.month % 12 + 1, 1) - timedelta(days=1)},
         "vendedores": sorted(({"nome": v.title(), "tot": sum(o.values()), "o": [o.get(n, 0) for n in nomes]} for v, o in vend_mes.items()),
                              key=lambda x: -x["tot"]),
         "nomes": nomes,

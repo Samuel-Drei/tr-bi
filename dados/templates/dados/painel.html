@@ -43,13 +43,13 @@
       <article class="card">
         <div class="rowh">
           <div><h3>Visão geral financeira</h3>
-            <div class="sub">Receita vs custo por mês, das vendas com nota fiscal. Não depende do período acima.</div></div>
+            <div class="sub">Receita vs custo dos veículos por mês, pelo DRE do Revenda Mais. Não depende do período acima.</div></div>
           <div class="sp"></div>
           <div class="seg" id="seg" title="Quantos meses o gráfico mostra"><button class="on" data-n="6">6 meses</button><button data-n="12">12 meses</button><button data-n="99">Tudo</button></div>
         </div>
         <div class="legend"><span><i style="background:#f5a623"></i>Receita</span><span><i style="background:#1f2937"></i>Custo</span></div>
         <div id="chart"></div>
-        <div class="nota">Considera apenas vendas com nota emitida no período: {{ cobertura }} vendas ({{ total_vendas }} no total segundo o relatório por vendedor).</div>
+        <div class="nota">{% if dre_meses %}DRE carregado de {{ dre_meses }}. Lucro após despesas = margem bruta + outras receitas − despesas.{% else %}Nenhum DRE carregado ainda.{% endif %}</div>
       </article>
 
       <article class="card">
