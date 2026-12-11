@@ -146,6 +146,20 @@ Usuários do grupo **Donos** veem o botão **Entrar no CRM** no menu lateral, no
 - O card "Atualizar dados" do menu lateral está escondido; `MOSTRAR_CARD_ATUALIZAR=1` no `.env` volta a exibi-lo.
 - Testes: `python manage.py test dados` (`dados/test_crm.py`).
 
+### Webhook do Revenda Mais (entrada e saída de estoque)
+
+O Revenda Mais não tem API de leitura, mas os **Alertas** (Menu → Conf. Gerais → Alertas → Entrada de estoque / Saída de estoque) aceitam uma URL de webhook. O BI recebe esses avisos em:
+
+```
+https://paineltr.grupotech.cloud/webhook/revenda-mais/<REVENDA_WEBHOOK_TOKEN>/entrada/
+https://paineltr.grupotech.cloud/webhook/revenda-mais/<REVENDA_WEBHOOK_TOKEN>/saida/
+```
+
+- `REVENDA_WEBHOOK_TOKEN` fica no `.env` da VPS (gere com `python -c "import secrets;print(secrets.token_urlsafe(32))"`). Vazio = endpoint desligado (404). Token errado também devolve 404 e nada é gravado.
+- Cada aviso é guardado como chegou (texto bruto e, se der, JSON/formulário) em **Administração → Avisos do Revenda Mais**. O formato ainda não é documentado: o processamento (atualizar estoque, pré-venda, ranking) vem depois de vermos avisos reais.
+- GET na URL responde `{"ok": true}` sem gravar, para testar. Corpo acima de 1 MB é recusado (413).
+- Testes: `dados/test_webhook.py`.
+
 ---
 
 ## Limitações conhecidas

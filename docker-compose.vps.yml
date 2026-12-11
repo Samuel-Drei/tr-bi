@@ -32,6 +32,7 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       CRM_URL: ${CRM_URL:-}
+      REVENDA_WEBHOOK_TOKEN: ${REVENDA_WEBHOOK_TOKEN:-}
     networks: [internal, traefik-public]
     labels:
       traefik.enable: "true"

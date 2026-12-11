@@ -168,6 +168,8 @@ SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")  # s
 CRM_URL = os.environ.get("CRM_URL", "")
 # Card "Atualizar dados" do menu lateral: escondido por enquanto (o código continua). MOSTRAR_CARD_ATUALIZAR=1 volta a exibir.
 MOSTRAR_CARD_ATUALIZAR = os.environ.get("MOSTRAR_CARD_ATUALIZAR", "0") == "1"
+# Webhook dos Alertas do Revenda Mais (entrada/saída de estoque). Vazio = endpoint desligado (404).
+REVENDA_WEBHOOK_TOKEN = os.environ.get("REVENDA_WEBHOOK_TOKEN", "")
 LOJA_NOME = os.environ.get("LOJA_NOME", "TR Motors")
 LOJA_LOCAL = os.environ.get("LOJA_LOCAL", "Primavera do Leste · MT")
 

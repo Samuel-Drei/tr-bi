@@ -166,3 +166,30 @@ class Dre(models.Model):
         managed = False
         db_table = "dados_dre"
         unique_together = [("mes", "grupo", "conta")]
+
+
+class WebhookRevenda(models.Model):
+    """Aviso recebido dos Alertas do Revenda Mais (entrada/saída de estoque), guardado como chegou.
+
+    O formato do corpo ainda não é documentado pelo Revenda Mais: por isso guardamos o texto bruto e,
+    quando der para ler, o JSON/formulário em `dados`. O processamento vem depois de vermos avisos reais.
+    """
+
+    TIPOS = [("entrada", "Entrada de estoque"), ("saida", "Saída de estoque"), ("", "Não informado")]
+
+    recebido_em = models.DateTimeField(auto_now_add=True, db_index=True)
+    tipo = models.CharField(max_length=10, choices=TIPOS, blank=True, default="")
+    content_type = models.CharField(max_length=120, blank=True, default="")
+    corpo = models.TextField(blank=True, default="")
+    dados = models.JSONField(null=True, blank=True)
+    ip = models.CharField(max_length=45, blank=True, default="")
+    user_agent = models.CharField(max_length=300, blank=True, default="")
+    processado = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-recebido_em"]
+        verbose_name = "Aviso do Revenda Mais"
+        verbose_name_plural = "Avisos do Revenda Mais"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.recebido_em:%d/%m/%Y %H:%M}"
