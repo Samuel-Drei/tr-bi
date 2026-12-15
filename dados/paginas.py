@@ -370,7 +370,6 @@ def notas(request):
 # ---------------------------------------------------------------------------------- importar
 ACEITOS = [
     ("Histórico de estoque (.XLS)", "Todos os veículos que passaram pela loja, com datas de compra e venda.", "historico_estoque"),
-    ("Lista Gerencial de Estoque (.XLS)", "FIPE Atual de cada carro: preço FIPE e depreciação na ficha (importe todo mês).", "estoque_fipe"),
     ("Lista Gerencial de Estoque com Margem (.XLS)", "Posição atual do estoque com custo e preço de venda.", "estoque_margem"),
     ("Lista de Impostos Veículos Vendidos (.XLS)", "Notas de venda com valores e impostos.", "impostos"),
     ("Vendas Mensais por Vendedor (.PDF)", "Quantidade de vendas por vendedor e origem.", "vendas_vendedor"),

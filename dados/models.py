@@ -250,28 +250,6 @@ class FipeCarro(models.Model):
     vinculado_em = models.DateTimeField(auto_now_add=True)
 
 
-class FipeRevenda(models.Model):
-    """Preço FIPE de cada carro segundo o Revenda Mais (coluna "FIPE Atual" da Lista Gerencial de Estoque).
-
-    Uma linha por carro por mês: a importação mais recente do mês prevalece. Conferido em 15/12/2026:
-    bate centavo a centavo com a tabela FIPE oficial do mês (12 de 12 carros na amostra)."""
-
-    codigo = models.CharField("código do veículo", max_length=20)
-    mes = models.DateField("mês de referência")
-    valor = models.DecimalField(max_digits=12, decimal_places=2)
-    data_ref = models.DateField("data do relatório")
-    atualizado_em = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        unique_together = [("codigo", "mes")]
-        ordering = ["mes"]
-        verbose_name = "FIPE do Revenda Mais"
-        verbose_name_plural = "FIPE do Revenda Mais"
-
-    def __str__(self):
-        return f"{self.codigo} · {self.mes:%m/%Y} · {self.valor}"
-
-
 class FipePreco(models.Model):
     """Preço FIPE de um código/ano em um mês de referência: o histórico guardado mês a mês."""
 

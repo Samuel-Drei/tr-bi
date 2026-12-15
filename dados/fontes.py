@@ -21,7 +21,6 @@ ROTULO = {
     "estoque_margem": "Estoque com margem",
     "vendas_vendedor": "Vendas por vendedor",
     "canal_venda": "Canal de venda",
-    "estoque_fipe": "FIPE do estoque",
 }
 
 
