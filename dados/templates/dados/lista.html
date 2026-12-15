@@ -38,8 +38,7 @@
   <table>
     <thead><tr>{% for c in cols %}<th class="{{ c.1 }}">{{ c.0 }}</th>{% endfor %}</tr></thead>
     <tbody>
-    {% for row in rows %}{% if row.ficha %}<tr class="tr-ficha" data-ficha="{{ row.ficha }}" tabindex="0" title="Abrir a ficha do carro">{% for c in row.cels %}<td class="{{ c.1 }}">{% if forloop.first %}<a class="link-carro" href="{% url 'ficha' row.ficha %}?voltar={{ request.get_full_path|urlencode }}">{{ c.0 }}</a>{% else %}{{ c.0 }}{% endif %}</td>{% endfor %}</tr>
-    {% else %}<tr>{% for c in row.cels %}<td class="{{ c.1 }}">{{ c.0 }}</td>{% endfor %}</tr>{% endif %}
+    {% for row in rows %}<tr>{% for c in row %}<td class="{{ c.1 }}">{{ c.0 }}</td>{% endfor %}</tr>
     {% empty %}<tr><td class="vazio" colspan="{{ cols|length }}">{{ vazio|default:"Nada encontrado para este filtro." }}</td></tr>{% endfor %}
     </tbody>
   </table>
@@ -53,8 +52,6 @@
 </article>
 {% endblock %}
 {% block scripts %}
-{% if tem_ficha %}<dialog id="dlg-ficha" class="ficha-dlg" aria-label="Ficha do carro"><div id="dlg-corpo"></div></dialog>
-{% include "dados/_ficha_modal.html" %}{% endif %}
 {% if grafico %}{{ grafico|json_script:"d-g" }}
 <script>
 const G=JSON.parse(document.getElementById("d-g").textContent), c=echarts.init(document.getElementById("g"));

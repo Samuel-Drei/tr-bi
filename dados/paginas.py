@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from .fontes import ROTULO, tipo_via_crm
-from .gerente import restrito_financeiro
+from .acesso import restrito_financeiro
 from .models import (Cliente, Dre, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
                      VendaCanal, VendasVendedorMes)
 from .views import MES, MES_LONGO, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
@@ -39,9 +39,8 @@ def _periodo(request, padrao="6m"):
 
 
 def _lista(request, ativo, titulo, sub, cols, itens, to_row, kpis=(), filtros=None, csv_nome="dados",
-           por_pagina=50, extra=None, vazio=None, ficha=None):
-    """cols: [(rótulo, 'r'|'')]; to_row devolve células str ou (str, classe).
-    ficha: função item -> código do carro; a linha passa a abrir a ficha do carro (pop-up)."""
+           por_pagina=50, extra=None, vazio=None):
+    """cols: [(rótulo, 'r'|'')]; to_row devolve células str ou (str, classe)."""
     def celulas(item):
         out = []
         for (rot, alin), c in zip(cols, to_row(item)):
@@ -69,10 +68,10 @@ def _lista(request, ativo, titulo, sub, cols, itens, to_row, kpis=(), filtros=No
     csv_qs.pop("pg", None)
     csv_qs["csv"] = "1"
     ctx = {
-        "ativo": ativo, "titulo": titulo, "sub": sub, "cols": cols, "rows": [{"cels": celulas(i), "ficha": ficha(i) if ficha else None} for i in pagina.object_list],
+        "ativo": ativo, "titulo": titulo, "sub": sub, "cols": cols, "rows": [celulas(i) for i in pagina.object_list],
         "pagina": pagina, "qs": qs.urlencode(), "kpis": kpis, "filtros": filtros,
         "csv_url": "?" + csv_qs.urlencode(), "periodos": list(PERIODO_ROTULO.items()),
-        "p": request.GET.get("p", "6m"), "q": request.GET.get("q", ""), "vazio": vazio, "tem_ficha": bool(ficha),
+        "p": request.GET.get("p", "6m"), "q": request.GET.get("q", ""), "vazio": vazio,
     }
     ctx.update(extra or {})
     return render(request, "dados/lista.html", ctx)
@@ -218,8 +217,7 @@ def estoque(request):
                                                        ("neg", "Margem negativa")]}
     return _lista(request, "estoque", "Estoque", "Veículos na loja hoje, com tempo de permanência, custo e margem projetada.",
                   cols, itens, row, kpis, {"busca": "Buscar modelo, marca ou placa", "selects": [sel]}, "estoque",
-                  vazio="Nenhum veículo em estoque. Importe a Lista Gerencial de Estoque com Margem.",
-                  ficha=lambda e: e.codigo)
+                  vazio="Nenhum veículo em estoque. Importe a Lista Gerencial de Estoque com Margem.")
 
 
 # ---------------------------------------------------------------------------------- financeiro

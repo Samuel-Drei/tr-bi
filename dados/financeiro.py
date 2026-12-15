@@ -15,7 +15,7 @@ from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.shortcuts import render
 
-from .gerente import restrito_financeiro
+from .acesso import restrito_financeiro
 from .models import Dre, Financiamento
 from .views import MES, MES_LONGO, brl, delta, ym, ym_to_date
 

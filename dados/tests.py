@@ -7,7 +7,7 @@ from django.urls import reverse
 from .importadores import detectar
 from .models import Cliente, EstoqueSnapshot, NotaVenda
 
-PAGINAS = ["painel", "gerente", "vendas", "estoque", "financeiro", "fechamentos", "despesas", "equipe", "clientes", "notas", "buscar"]
+PAGINAS = ["painel", "vendas", "estoque", "financeiro", "fechamentos", "despesas", "equipe", "clientes", "notas", "buscar"]
 
 
 class PlataformaTest(TestCase):

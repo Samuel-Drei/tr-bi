@@ -1,19 +1,15 @@
-"""Tela da gerente (parados +80 dias, ideias, ficha, bancos x meta, FIPE) e financeiro analítico (DRE)."""
+"""Financeiro analítico (DRE) e acesso restrito. A tela da gerente de vendas foi para o CRM."""
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from unittest import mock
 
 from django.contrib.auth.models import Group, User
-from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from . import fipe
-from .gerente import _dre_mes, bancos_do_mes
 from .views import brl
-from .models import (Dre, EstoqueSnapshot, Financiamento, FipeCarro, FipePreco, IdeiaCarro, MetaBanco, Veiculo)
+from .models import Dre, EstoqueSnapshot, Financiamento
 
 HOJE = date.today()
 MES = date(HOJE.year, HOJE.month, 1)
@@ -162,107 +158,6 @@ class FinanceiroTest(TestCase):
         self.assertEqual(len(linhas) - 1, Dre.objects.exclude(valor=0).count())
 
 
-@override_settings(DIAS_PARADO=80)
-class GerenteTest(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        dre_tabela()
-        dre(MES, LINHAS)
-        for cod, dias, custo, preco in (("A1", 120, 50000, 45000), ("A2", 85, 30000, 0), ("B1", 40, 60000, 70000)):
-            EstoqueSnapshot.objects.create(data_ref=HOJE, codigo=cod, marca="FORD", modelo=f"KA SE {cod}", ano="2020/2021",
-                                           placa=f"AAA{cod}", dias=dias, custo_compra=custo - 2000, custo_lancamentos=2000,
-                                           custo_total=custo, valor_venda=preco)
-            Veiculo.objects.create(codigo=cod, marca="FORD", modelo=f"KA SE {cod}", dt_compra=HOJE - timedelta(days=dias), situacao="Estoque")
-        for i, b in enumerate(["Bradesco"] * 5 + ["BV Financeira"]):
-            Financiamento.objects.create(id=i + 1, sold_at=MES, tipo="FINSP", banco=b, financiado=40000)
-        MetaBanco.objects.create(mes=MES, banco="Bradesco", meta=5)
-        MetaBanco.objects.create(mes=MES, banco="Safra", meta=3)
-        cls.gerente = User.objects.create_user("diandra", password="x")
-        cls.gerente.groups.add(Group.objects.create(name="Gerente"))
-        cls.vendedor = User.objects.create_user("vend", password="x")
-
-    def test_login_da_gerente_cai_na_tela_dela(self):
-        self.client.force_login(self.gerente)
-        self.assertRedirects(self.client.get(reverse("inicio")), reverse("gerente"))
-        self.client.force_login(self.vendedor)
-        self.assertRedirects(self.client.get(reverse("inicio")), reverse("painel"))
-
-    def test_tela_inicial(self):
-        self.client.force_login(self.gerente)
-        r = self.client.get(reverse("gerente"))
-        self.assertEqual(r.status_code, 200)
-        k = r.context["k"]
-        self.assertEqual(k["vendas"], 17)  # DRE do mês
-        self.assertEqual(k["estoque"], 3)
-        self.assertEqual(k["parados"], 2)
-        self.assertEqual([c["codigo"] for c in r.context["parados"]], ["A1", "A2"])  # mais parado primeiro, só > 80
-        self.assertTrue(r.context["parados"][1]["sem_preco"])
-        self.assertContains(r, "2 carros há mais de 80 dias")
-
-    def test_bancos_x_meta(self):
-        self.client.force_login(self.gerente)
-        b = {x["banco"]: x for x in self.client.get(reverse("gerente")).context["bancos"]["linhas"]}
-        self.assertTrue(b["Bradesco"]["batida"])
-        self.assertEqual(b["Safra"]["falta"], 3)
-        self.assertIsNone(b["BV Financeira"]["meta"])
-
-    def test_salvar_metas(self):
-        url = reverse("metas_banco")
-        self.client.force_login(self.vendedor)
-        self.assertEqual(self.client.post(url, {"m": MES.isoformat(), "meta:Bradesco": "9"}).status_code, 403)
-        self.client.force_login(self.gerente)
-        r = self.client.post(url, {"m": MES.isoformat(), "meta:Bradesco": "7", "meta:Safra": "", "meta:BV Financeira": "abc",
-                                   "novo_banco": "Itaú", "novo_meta": "2"})
-        self.assertEqual(r.status_code, 302)
-        metas = dict(MetaBanco.objects.filter(mes=MES).values_list("banco", "meta"))
-        self.assertEqual(metas, {"Bradesco": 7, "Itaú": 2})  # vazio apaga, inválido é ignorado
-
-    def test_ficha_e_ideias(self):
-        self.client.force_login(self.vendedor)
-        r = self.client.get(reverse("ficha", args=["A1"]), {"parcial": 1})
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Custos lançados")
-        self.assertContains(r, "Vincular este carro à tabela FIPE")
-        self.assertNotContains(r, "<html")
-        self.assertEqual(self.client.get(reverse("ficha", args=["NAOEXISTE"])).status_code, 404)
-        volta = reverse("gerente") + "?ficha=A1#parados"
-        r = self.client.post(reverse("ideia_nova", args=["A1"]), {"texto": "Gravar vídeo novo", "voltar": volta})
-        self.assertRedirects(r, volta, fetch_redirect_response=False)
-        i = IdeiaCarro.objects.get()
-        self.assertEqual((i.codigo, i.autor), ("A1", "vend"))
-        self.client.post(reverse("ideia_feita", args=[i.pk]), {"voltar": "https://fora.com"})
-        i.refresh_from_db()
-        self.assertTrue(i.feito)
-        r = self.client.post(reverse("ideia_nova", args=["A1"]), {"texto": "x", "voltar": "//fora.com"})
-        self.assertEqual(r["Location"], reverse("ficha", args=["A1"]))  # não redireciona para fora
-        r = self.client.get(reverse("ficha", args=["A1"]), {"voltar": "javascript:alert(1)"})
-        self.assertEqual(r.context["voltar"], reverse("gerente"))
-
-    def test_estoque_abre_a_ficha_do_carro(self):
-        self.client.force_login(self.vendedor)
-        r = self.client.get(reverse("estoque"), {"faixa": "parado"})
-        self.assertContains(r, 'data-ficha="A1"')
-        self.assertContains(r, 'id="dlg-ficha"')
-        self.assertContains(r, reverse("ficha", args=["A1"]) + "?voltar=")  # link de verdade: funciona sem JS e em nova aba
-        self.assertNotContains(r, 'data-ficha="B1"')  # filtro "parados" respeitado
-        r = self.client.get(reverse("clientes"))
-        self.assertNotContains(r, 'id="dlg-ficha"')  # listas sem carro não carregam o pop-up
-        r = self.client.get(reverse("ficha", args=["A1"]), {"parcial": 1, "voltar": "/estoque/?faixa=parado&ficha=A1"})
-        self.assertContains(r, 'value="/estoque/?faixa=parado&amp;ficha=A1"')  # salvar ideia volta para o estoque filtrado
-
-    def test_ficha_com_fipe_mostra_depreciacao(self):
-        FipeCarro.objects.create(codigo="A1", codigo_fipe="003429-0", ano_fipe="2021-1", descricao="Ka 1.0 SE 2021")
-        for mes, v in ((ANT2, "80000"), (ANT, "78000"), (MES, "75000")):  # relativo a hoje: não quebra em jan/fev
-            FipePreco.objects.create(codigo_fipe="003429-0", ano_fipe="2021-1", mes=mes, valor=Decimal(v))
-        self.client.force_login(self.vendedor)
-        r = self.client.get(reverse("ficha", args=["A1"]), {"parcial": 1})
-        f = r.context["fipe"]
-        self.assertEqual(f["atual"], "R$ 75.000,00")
-        self.assertEqual(f["dif_mes"], "-R$ 3.000,00")
-        self.assertEqual(f["dif_tot"], "-R$ 5.000,00")
-        self.assertTrue(f["vs_custo_neg"] is False)
-
-
 class DreRealTest(TestCase):
     """Gabarito independente: DRE real de nov/2026 exportado do Revenda Mais (dados/fixtures). Os valores esperados
     são as linhas TOTAIS/TOTAL que o próprio Revenda Mais calcula, não contas feitas à mão com a mesma regra do código."""
@@ -299,13 +194,11 @@ class DreRealTest(TestCase):
         soma = sum(Decimal(g["valor"].replace("R$", "").replace(".", "").replace(",", ".").strip()) for g in outras)
         self.assertEqual(soma, self.totais["Outras Receitas"])  # conta nova não cai fora dos grupos
 
-    def test_tela_da_gerente_le_o_mes_real(self):
-        self.assertEqual(_dre_mes(ANT)["vendas"], 46)
 
 
 @override_settings(DIAS_PARADO=80)
 class BordasTest(TestCase):
-    """Casos que os testes acima não exercitam: limite exato de dias, REFIN na tela da gerente, cliente pagando mais."""
+    """Casos que os testes acima não exercitam: limite exato de dias, cliente pagando mais."""
 
     def test_limite_de_80_dias(self):
         for cod, dias in (("L80", 80), ("L81", 81)):
@@ -313,18 +206,8 @@ class BordasTest(TestCase):
                                            custo_compra=1, custo_lancamentos=0, custo_total=1, valor_venda=2)
         u = User.objects.create_user("g", password="x")
         self.client.force_login(u)
-        r = self.client.get(reverse("gerente"))
-        self.assertEqual([c["codigo"] for c in r.context["parados"]], ["L81"])  # "mais de 80": 80 ainda não conta
-
-    def test_refin_nao_conta_na_meta_do_banco(self):
-        Financiamento.objects.create(id=1, sold_at=MES, tipo="FINSP", banco="Safra", financiado=1)
-        Financiamento.objects.create(id=2, sold_at=MES, tipo="REFIN", banco="Safra", financiado=1)
-        Financiamento.objects.create(id=3, sold_at=MES, tipo="REFIN", banco="Omni", financiado=1)
-        MetaBanco.objects.create(mes=MES, banco="Safra", meta=2)
-        b = {x["banco"]: x for x in bancos_do_mes(MES)["linhas"]}
-        self.assertEqual(b["Safra"]["qtd"], 1)
-        self.assertFalse(b["Safra"]["batida"])
-        self.assertNotIn("Omni", b)  # banco só com refinanciamento não aparece
+        r = self.client.get(reverse("painel"))
+        self.assertEqual([c["codigo"] for c in r.context["alertas_itens"]], ["L81"])  # "mais de 80": 80 ainda não conta
 
     def test_documentacao_quando_clientes_pagam_mais(self):
         dre_tabela()
@@ -337,86 +220,3 @@ class BordasTest(TestCase):
         self.assertFalse(doc["saldo_neg"])
         self.assertEqual(doc["quem"], "os clientes")
         self.assertEqual(doc["saldo"], "R$ 7.000,00")
-
-
-def resp(data, status=200):
-    m = mock.Mock(status_code=status)
-    m.json.return_value = data
-    return m
-
-
-HIST = {"priceHistory": [{"price": "R$ 98.397,00", "month": "dezembro de 2026", "reference": "340"},
-                         {"price": "R$ 101.966,00", "month": "novembro de 2026", "reference": "339"}]}
-
-
-class FipeTest(TestCase):
-    def setUp(self):
-        cache.clear()
-        EstoqueSnapshot.objects.create(data_ref=HOJE, codigo="C1", marca="VOLKSWAGEN", modelo="AMAROK", ano="2016",
-                                       dias=10, custo_compra=1, custo_lancamentos=0, custo_total=1, valor_venda=2)
-        self.client.force_login(User.objects.create_user("u", password="x"))
-
-    def test_conversoes(self):
-        self.assertEqual(fipe.valor("R$ 98.397,00"), Decimal("98397.00"))
-        self.assertEqual(fipe.mes_ref("dezembro de 2026"), date(2026, 12, 1))
-        self.assertEqual(fipe.mes_ref("março/2025"), date(2025, 3, 1))
-        with self.assertRaises(fipe.FipeErro):
-            fipe.mes_ref("lixo")
-
-    @mock.patch("dados.fipe.requests.get")
-    def test_marca_do_carro(self, get):
-        get.return_value = resp([{"code": "59", "name": "VW - VolksWagen"}, {"code": "22", "name": "Ford"},
-                                 {"code": "48", "name": "Mitsubishi"}])
-        self.assertEqual(fipe.marca_do_carro("Volkswagen"), "59")
-        self.assertEqual(fipe.marca_do_carro("FORD"), "22")
-        self.assertIsNone(fipe.marca_do_carro(""))
-
-    @mock.patch("dados.fipe.requests.get")
-    def test_vincular_guarda_historico(self, get):
-        get.side_effect = [resp({"codeFipe": "005340-6", "model": "AMAROK High", "modelYear": 2016, "price": "R$ 1,00"}), resp(HIST)]
-        r = self.client.post(reverse("fipe_vincular", args=["C1"]), {"marca": "59", "modelo": "5585", "ano": "2016-3"})
-        self.assertEqual(r.status_code, 302)
-        v = FipeCarro.objects.get(codigo="C1")
-        self.assertEqual((v.codigo_fipe, v.ano_fipe), ("005340-6", "2016-3"))
-        self.assertEqual(list(FipePreco.objects.values_list("mes", "valor")),
-                         [(date(2026, 11, 1), Decimal("101966.00")), (date(2026, 12, 1), Decimal("98397.00"))])
-        self.assertIn("/history", get.call_args_list[1].args[0])
-
-    @mock.patch("dados.fipe.requests.get")
-    def test_vincular_com_erro_nao_quebra(self, get):
-        get.return_value = resp({"error": "x"}, 429)
-        r = self.client.post(reverse("fipe_vincular", args=["C1"]), {"marca": "59", "modelo": "5585", "ano": "2016-3"}, follow=True)
-        self.assertContains(r, "Limite diário")
-        self.assertFalse(FipeCarro.objects.exists())
-        r = self.client.post(reverse("fipe_vincular", args=["C1"]), {"marca": "59", "modelo": "x", "ano": "2016-3"})
-        self.assertEqual(r.status_code, 302)
-
-    @mock.patch("dados.fipe.requests.get")
-    def test_endpoints_json(self, get):
-        get.return_value = resp([{"code": "1", "name": "Acura"}])
-        r = self.client.get(reverse("fipe_marcas"), {"nome": "acura"})
-        self.assertEqual(r.json()["sugerida"], "1")
-        get.return_value = resp([{"code": "2016-3", "name": "2016 Diesel"}])
-        self.assertEqual(self.client.get(reverse("fipe_anos"), {"marca": "59", "modelo": "5585"}).json()[0]["code"], "2016-3")
-        self.assertEqual(self.client.get(reverse("fipe_modelos"), {"marca": "abc"}).status_code, 400)
-        get.side_effect = __import__("requests").ConnectionError()
-        self.assertEqual(self.client.get(reverse("fipe_modelos"), {"marca": "7"}).status_code, 502)
-
-    @mock.patch("dados.fipe.requests.get")
-    def test_ficha_atualiza_mes_corrente_uma_vez_por_dia(self, get):
-        FipeCarro.objects.create(codigo="C1", codigo_fipe="005340-6", ano_fipe="2016-3")
-        get.return_value = resp({"priceHistory": [{"price": "R$ 90.000,00", "month": f"{list(fipe.MESES)[MES.month - 1]} de {MES.year}"}]})
-        self.client.get(reverse("ficha", args=["C1"]), {"parcial": 1})
-        self.client.get(reverse("ficha", args=["C1"]), {"parcial": 1})
-        self.assertEqual(get.call_count, 1)
-        self.assertEqual(FipePreco.objects.get().mes, MES)
-
-
-class ComandoFipeTest(TestCase):
-    @mock.patch("dados.fipe.requests.get")
-    def test_atualizar_fipe(self, get):
-        from django.core.management import call_command
-        FipeCarro.objects.create(codigo="X", codigo_fipe="005340-6", ano_fipe="2016-3")
-        get.return_value = resp(HIST)
-        call_command("atualizar_fipe", stdout=mock.Mock())
-        self.assertEqual(FipePreco.objects.count(), 2)
