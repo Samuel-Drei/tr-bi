@@ -1,0 +1,34 @@
+{% comment %}
+Pop-up da ficha do carro, para qualquer página. Elementos com data-ficha="<código>" abrem a ficha ao clicar
+(ou Enter numa linha com tabindex). ?ficha=<código> na URL reabre a ficha (ex.: depois de salvar uma ideia).
+Opcional: data-ancora no <dialog> (ex. "parados") para voltar àquela seção depois de salvar.
+{% endcomment %}
+{% include "dados/_ficha_js.html" %}
+<script>
+(function(){
+  const dlg=document.getElementById('dlg-ficha'),corpo=document.getElementById('dlg-corpo');
+  if(!dlg)return;
+  const ancora=dlg.dataset.ancora?'#'+dlg.dataset.ancora:'';
+  function voltar(cod){  // a própria página (com os filtros), reabrindo esta ficha
+    const u=new URL(location.href);u.searchParams.delete('ficha');u.searchParams.set('ficha',cod);
+    return u.pathname+u.search+ancora;
+  }
+  async function abre(cod){
+    corpo.innerHTML='<p class="vazio">Carregando ficha…</p>';
+    if(!dlg.open)dlg.showModal();
+    try{
+      const r=await fetch('/carro/'+encodeURIComponent(cod)+'/?parcial=1&voltar='+encodeURIComponent(voltar(cod)));
+      corpo.innerHTML=r.ok?await r.text():'<p class="vazio">Não foi possível abrir a ficha.</p>';
+    }catch(_){corpo.innerHTML='<p class="vazio">Sem conexão. Tente de novo.</p>';}
+    window.iniciaFicha&&iniciaFicha(corpo);window.lucide&&lucide.createIcons();
+  }
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('[data-ficha]');
+    if(!t||dlg.contains(t)||e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;  // Ctrl/Cmd+clique abre em nova aba
+    e.preventDefault();abre(t.dataset.ficha);
+  });
+  document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('tr[data-ficha]');if(t&&e.key==='Enter')abre(t.dataset.ficha);});
+  dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-fecha]'))dlg.close();});
+  const q=new URLSearchParams(location.search).get('ficha');if(q)abre(q);
+})();
+</script>

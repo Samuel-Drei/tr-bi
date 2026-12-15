@@ -76,27 +76,7 @@
   </table>
 </article>
 
-<dialog id="dlg-ficha" class="ficha-dlg" aria-label="Ficha do carro"><div id="dlg-corpo"></div></dialog>
+<dialog id="dlg-ficha" class="ficha-dlg" aria-label="Ficha do carro" data-ancora="parados"><div id="dlg-corpo"></div></dialog>
 {% endblock %}
-{% block scripts %}{% include "dados/_ficha_js.html" %}
-<script>
-(function(){
-  const dlg=document.getElementById('dlg-ficha'),corpo=document.getElementById('dlg-corpo');
-  const volta=location.pathname+'?m={{ m }}';
-  async function abre(cod){
-    corpo.innerHTML='<p class="vazio">Carregando ficha…</p>';dlg.showModal();
-    const r=await fetch('/carro/'+encodeURIComponent(cod)+'/?parcial=1&voltar='+encodeURIComponent(volta+'&ficha='+cod+'#parados'));
-    corpo.innerHTML=r.ok?await r.text():'<p class="vazio">Não foi possível abrir a ficha.</p>';
-    window.iniciaFicha&&iniciaFicha(corpo);lucide.createIcons();
-  }
-  document.addEventListener('click',e=>{
-    const t=e.target.closest('[data-ficha]');
-    if(!t||dlg.contains(t)||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    e.preventDefault();abre(t.dataset.ficha);
-  });
-  document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('tr[data-ficha]');if(t&&e.key==='Enter')abre(t.dataset.ficha);});
-  dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-fecha]'))dlg.close();});
-  const q=new URLSearchParams(location.search).get('ficha');if(q)abre(q);
-})();
-</script>
+{% block scripts %}{% include "dados/_ficha_modal.html" %}
 {% endblock %}

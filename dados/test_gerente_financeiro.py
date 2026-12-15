@@ -238,6 +238,18 @@ class GerenteTest(TestCase):
         r = self.client.get(reverse("ficha", args=["A1"]), {"voltar": "javascript:alert(1)"})
         self.assertEqual(r.context["voltar"], reverse("gerente"))
 
+    def test_estoque_abre_a_ficha_do_carro(self):
+        self.client.force_login(self.vendedor)
+        r = self.client.get(reverse("estoque"), {"faixa": "parado"})
+        self.assertContains(r, 'data-ficha="A1"')
+        self.assertContains(r, 'id="dlg-ficha"')
+        self.assertContains(r, reverse("ficha", args=["A1"]) + "?voltar=")  # link de verdade: funciona sem JS e em nova aba
+        self.assertNotContains(r, 'data-ficha="B1"')  # filtro "parados" respeitado
+        r = self.client.get(reverse("clientes"))
+        self.assertNotContains(r, 'id="dlg-ficha"')  # listas sem carro não carregam o pop-up
+        r = self.client.get(reverse("ficha", args=["A1"]), {"parcial": 1, "voltar": "/estoque/?faixa=parado&ficha=A1"})
+        self.assertContains(r, 'value="/estoque/?faixa=parado&amp;ficha=A1"')  # salvar ideia volta para o estoque filtrado
+
     def test_ficha_com_fipe_mostra_depreciacao(self):
         FipeCarro.objects.create(codigo="A1", codigo_fipe="003429-0", ano_fipe="2021-1", descricao="Ka 1.0 SE 2021")
         for mes, v in ((ANT2, "80000"), (ANT, "78000"), (MES, "75000")):  # relativo a hoje: não quebra em jan/fev

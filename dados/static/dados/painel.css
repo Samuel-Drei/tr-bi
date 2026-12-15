@@ -439,3 +439,8 @@ dialog.ficha-dlg::backdrop{background:rgba(23,20,15,.55)}
   .ger-meta{width:60px}.ger-novo{width:100%}
   .ger-bancos td.vazio{grid-column:1/-1}
 }
+/* Listas com ficha do carro (Estoque): a linha inteira abre o pop-up */
+.tabela tr.tr-ficha{cursor:pointer}
+.tabela tr.tr-ficha:hover td,.tabela tr.tr-ficha:focus-visible td{background:#fbf7ec}
+.tabela tr.tr-ficha:focus-visible{outline:2px solid #f5a623;outline-offset:-2px}
+.tabela a.link-carro{color:inherit;font-weight:600;text-decoration:underline;text-decoration-color:#e6dcc4;text-underline-offset:3px}
