@@ -31,12 +31,13 @@
       {% if fipe.vs_preco %}<div><small>Preço − FIPE</small><b>{{ fipe.vs_preco }}</b></div>{% endif %}
     </div>
     <ul class="fi-hist">{% for h in fipe.hist %}<li><span>{{ h.mes }}</span><i><u style="width:{{ h.w }}%"></u></i><b>{{ h.valor }}</b></li>{% endfor %}</ul>
-    <p class="nota">{{ fipe.descricao }} · código FIPE {{ fipe.codigo }}. O histórico cresce sozinho: cada mês consultado fica guardado.</p>
+    {% if fipe.fonte == "revenda" %}<p class="nota">FIPE informada pelo Revenda Mais (relatório Lista Gerencial de Estoque). Cada mês importado fica guardado e forma a depreciação. Para ver também os meses anteriores, vincule o carro ao código FIPE abaixo.</p>
+    {% else %}<p class="nota">{{ fipe.descricao }} · código FIPE {{ fipe.codigo }}. O histórico cresce sozinho: cada mês consultado fica guardado.</p>{% endif %}
     {% elif fipe %}
     <p class="nota">Vinculado ao código FIPE {{ fipe.codigo }}, mas a tabela FIPE não respondeu agora. Tente abrir a ficha mais tarde.</p>
     {% endif %}
     <details class="fi-vinc"{% if not fipe %} open{% endif %}>
-      <summary>{% if fipe %}Trocar o modelo FIPE{% else %}Vincular este carro à tabela FIPE{% endif %}</summary>
+      <summary>{% if fipe.fonte == "revenda" %}Vincular ao código FIPE (meses anteriores){% elif fipe %}Trocar o modelo FIPE{% else %}Vincular este carro à tabela FIPE{% endif %}</summary>
       <form method="post" action="{% url 'fipe_vincular' codigo %}" class="fi-fipe" data-marca="{{ marca_busca }}" data-modelo="{{ modelo_busca }}">{% csrf_token %}
         <input type="hidden" name="voltar" value="{{ voltar }}">
         <select name="marca" required><option value="">Carregando marcas…</option></select>

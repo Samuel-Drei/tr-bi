@@ -168,6 +168,49 @@ def importar_estoque_margem(caminho):
     return len(objs), ref, ref
 
 
+# --------------------------------------------------------------------------- estoque (FIPE Atual)
+def _data_do_relatorio(linhas_titulo, nome):
+    """Data de emissão no título ('15 de dez de 2026 …'); senão a do nome do arquivo (…_15122026.XLS); senão hoje."""
+    for linha in linhas_titulo:
+        for cel in linha:
+            m = re.search(r"(\d{1,2}) de (\w{3})\w* de (\d{4})", cel or "")
+            if m and m[2].lower()[:3] in MESES:
+                return date(int(m[3]), MESES[m[2].lower()[:3]], int(m[1]))
+    m = re.search(r"(\d{2})(\d{2})(\d{4})(?!\d)", nome or "")
+    if m:
+        try:
+            return date(int(m[3]), int(m[2]), int(m[1]))
+        except ValueError:
+            pass
+    return date.today()
+
+
+def importar_estoque_fipe(caminho, nome=None):
+    """Lista Gerencial de Estoque: grava o "FIPE Atual" de cada carro no mês do relatório (FipeRevenda).
+
+    Não mexe no estoque em si (que no Supabase vem do CRM). Só linhas com código numérico e FIPE > 0."""
+    from .models import FipeRevenda
+
+    linhas = linhas_xml(caminho)
+    i_cab = next((i for i, r in enumerate(linhas) if "Código" in r and "FIPE Atual" in r), None)
+    if i_cab is None:
+        raise ValueError('cabeçalho com "Código" e "FIPE Atual" não encontrado')
+    ref = _data_do_relatorio(linhas[:i_cab], nome)
+    mes = ref.replace(day=1)
+    pos = {n: i for i, n in enumerate(linhas[i_cab]) if n}
+    vistos = {}
+    for r in linhas[i_cab + 1:]:
+        g = lambda n: r[pos[n]].strip() if pos[n] < len(r) and r[pos[n]] else ""
+        cod, valor = g("Código"), dec(g("FIPE Atual"))
+        if cod.isdigit() and valor > 0:  # pula títulos, totais, "Página: 1 / 1" e carros sem FIPE
+            vistos[cod] = valor
+    objs = [FipeRevenda(codigo=c, mes=mes, valor=v, data_ref=ref) for c, v in vistos.items()]
+    with transaction.atomic():
+        FipeRevenda.objects.bulk_create(objs, update_conflicts=True, unique_fields=["codigo", "mes"],
+                                        update_fields=["valor", "data_ref", "atualizado_em"], batch_size=500)
+    return len(objs), ref, ref
+
+
 # --------------------------------------------------------------------------- PDFs
 def _texto_pdf(caminho):
     import pdfplumber
@@ -237,7 +280,11 @@ def importar_canal_venda(caminho):
 
 # --------------------------------------------------------------------------- roteamento
 def detectar(nome):
-    n = nome.lower()
+    from functools import partial
+    n = re.sub(r"[_\s]+", " ", nome.lower())  # "Lista_Gerencial_de_Estoque_15122026.XLS" também vale
+    n = n.replace("ç", "c").replace("ã", "a").replace("ó", "o")
+    if re.search(r"lista gerencial de estoque(?! com| em)", n):  # 39; não confundir com "com Margem", "em Data"…
+        return "estoque_fipe", partial(importar_estoque_fipe, nome=nome)
     if "histórico de estoque" in n or "historico de estoque" in n:
         return "historico_estoque", importar_historico_estoque
     if "exportação de clientes" in n or "exportacao de clientes" in n:

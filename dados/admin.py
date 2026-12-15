@@ -57,3 +57,10 @@ class FipeCarroAdmin(admin.ModelAdmin):
 class FipePrecoAdmin(admin.ModelAdmin):
     list_display = ("codigo_fipe", "ano_fipe", "mes", "valor", "consultado_em")
     list_filter = ("mes",)
+
+
+@admin.register(models.FipeRevenda)
+class FipeRevendaAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "mes", "valor", "data_ref", "atualizado_em")
+    list_filter = ("mes",)
+    search_fields = ("codigo",)

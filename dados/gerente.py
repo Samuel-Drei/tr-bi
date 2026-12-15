@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import fipe
-from .models import (Dre, EstoqueSnapshot, Financiamento, FipeCarro, IdeiaCarro, MetaBanco, Veiculo)
+from .models import (Dre, EstoqueSnapshot, Financiamento, FipeCarro, FipeRevenda, IdeiaCarro, MetaBanco, Veiculo)
 from .views import MES, MES_LONGO, brl
 
 GRUPO = "Gerente"
@@ -228,6 +228,10 @@ def _ficha_ctx(request, codigo):
     e, v = _carro(codigo)
     vinc = FipeCarro.objects.filter(codigo=codigo).first()
     hist = fipe.precos(vinc) if vinc else []
+    fonte = "api"
+    if not hist:  # sem vínculo (ou API fora do ar): FIPE Atual importado do Revenda Mais, mês a mês
+        hist = list(FipeRevenda.objects.filter(codigo=codigo).order_by("mes"))
+        fonte = "revenda"
     fipe_ctx = None
     if hist:
         atual, primeiro = hist[-1], hist[0]
@@ -238,7 +242,8 @@ def _ficha_ctx(request, codigo):
         maior, base = max(h.valor for h in hist), min(h.valor for h in hist) * Decimal("0.9")
         escala = (maior - base) or 1
         fipe_ctx = {
-            "atual": brl(atual.valor), "mes": _rot(atual.mes), "codigo": vinc.codigo_fipe, "descricao": vinc.descricao,
+            "atual": brl(atual.valor), "mes": _rot(atual.mes), "fonte": fonte,
+            "codigo": vinc.codigo_fipe if vinc else None, "descricao": vinc.descricao if vinc else None,
             "dif_mes": brl(dif_mes) if dif_mes is not None else None, "dif_mes_neg": dif_mes is not None and dif_mes < 0,
             "dif_tot": brl(dif_tot), "dif_tot_neg": dif_tot < 0, "desde": _rot(primeiro.mes),
             "hist": [{"mes": f"{MES[h.mes.month - 1]}/{str(h.mes.year)[2:]}", "valor": brl(h.valor),
