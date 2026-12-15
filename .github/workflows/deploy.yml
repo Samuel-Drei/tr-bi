@@ -1,0 +1,47 @@
+# CD: a cada push na main, roda os testes e, se passarem, atualiza a VPS por SSH.
+# Segredos (Settings › Secrets and variables › Actions): VPS_HOST, VPS_USER, VPS_SSH_KEY e, opcional, VPS_PORT.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botão "Run workflow" para rodar na mão
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false # nunca interrompe um deploy no meio
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py test dados
+        env:
+          DJANGO_DEBUG: "1"
+
+  deploy:
+    needs: testes
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script_stop: true
+          script: |
+            cd /opt/tr-bi
+            git pull --ff-only origin main
+            docker compose -f docker-compose.vps.yml up -d --build
+            docker image prune -f
+            sleep 15
+            docker compose -f docker-compose.vps.yml ps
+            docker compose -f docker-compose.vps.yml logs --tail 30 web
