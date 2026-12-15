@@ -178,7 +178,7 @@ LOJA_NOME = os.environ.get("LOJA_NOME", "TR Motors")
 LOJA_LOCAL = os.environ.get("LOJA_LOCAL", "Primavera do Leste · MT")
 
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = '/inicio/'  # gerente cai na tela dela; os demais no painel
+LOGIN_REDIRECT_URL = '/inicio/'  # vai para o painel
 LOGOUT_REDIRECT_URL = 'login'
 
 # Default primary key field type

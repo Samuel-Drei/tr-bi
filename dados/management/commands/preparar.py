@@ -14,7 +14,7 @@ class Command(BaseCommand):
 
     def handle(self, **kw):
         Group.objects.get_or_create(name="Donos")  # quem vê o botão "Abrir CRM"
-        Group.objects.get_or_create(name="Gerente")  # abre direto na tela da gerente de vendas
+        Group.objects.get_or_create(name="Gerente")  # vê Financeiro, Despesas e Fechamentos
         U = get_user_model()
         user, senha = os.environ.get("DJANGO_SUPERUSER_USERNAME"), os.environ.get("DJANGO_SUPERUSER_PASSWORD")
         if user and senha and not U.objects.filter(username=user).exists():

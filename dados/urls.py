@@ -1,19 +1,12 @@
 from django.urls import path
 
-from . import crm, financeiro, gerente, paginas, views, webhook
+from django.views.generic import RedirectView
+
+from . import crm, financeiro, paginas, views, webhook
 
 urlpatterns = [
     path("", views.painel, name="painel"),
-    path("inicio/", gerente.inicio, name="inicio"),
-    path("gerente/", gerente.gerente, name="gerente"),
-    path("gerente/metas-banco/", gerente.metas_banco, name="metas_banco"),
-    path("carro/<str:codigo>/", gerente.ficha, name="ficha"),
-    path("carro/<str:codigo>/ideia/", gerente.ideia_nova, name="ideia_nova"),
-    path("carro/<str:codigo>/fipe/", gerente.fipe_vincular, name="fipe_vincular"),
-    path("ideia/<int:pk>/feito/", gerente.ideia_feita, name="ideia_feita"),
-    path("fipe/marcas/", gerente.fipe_marcas, name="fipe_marcas"),
-    path("fipe/modelos/", gerente.fipe_modelos, name="fipe_modelos"),
-    path("fipe/anos/", gerente.fipe_anos, name="fipe_anos"),
+    path("inicio/", RedirectView.as_view(pattern_name="painel"), name="inicio"),
     path("vendas/", paginas.vendas, name="vendas"),
     path("estoque/", paginas.estoque, name="estoque"),
     path("financeiro/", financeiro.financeiro, name="financeiro"),

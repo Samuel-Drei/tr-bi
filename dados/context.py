@@ -16,6 +16,6 @@ def loja(request):
         ctx["alertas"] = parados.count() or None
         ctx["alertas_itens"] = [{"modelo": e.modelo.title(), "placa": e.placa, "dias": e.dias, "codigo": e.codigo} for e in parados[:5]]
         ctx["dias_parado"] = settings.DIAS_PARADO
-        from .gerente import pode_editar
+        from .acesso import pode_editar
         ctx["ve_financeiro"] = pode_editar(request.user)
     return ctx
