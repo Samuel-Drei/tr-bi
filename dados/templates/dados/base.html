@@ -28,10 +28,13 @@
     </div>
     <nav>
       <a class="{% if ativo == 'painel' %}on{% endif %}" href="{% url 'painel' %}"><i data-lucide="layout-dashboard"></i>Painel</a>
+      <a class="{% if ativo == 'gerente' %}on{% endif %}" href="{% url 'gerente' %}"><i data-lucide="gauge"></i>Gerente de vendas</a>
       <a class="{% if ativo == 'vendas' %}on{% endif %}" href="{% url 'vendas' %}"><i data-lucide="arrow-left-right"></i>Vendas</a>
       <a class="{% if ativo == 'estoque' %}on{% endif %}" href="{% url 'estoque' %}"><i data-lucide="car"></i>Estoque</a>
+      {% if ve_financeiro %}
       <a class="{% if ativo == 'financeiro' %}on{% endif %}" href="{% url 'financeiro' %}"><i data-lucide="landmark"></i>Financeiro</a>
       <a class="{% if ativo == 'despesas' %}on{% endif %}" href="{% url 'despesas' %}"><i data-lucide="trending-down"></i>Despesas</a>
+      {% endif %}
       <h6>Negócio</h6>
       <a class="{% if ativo == 'notas' %}on{% endif %}" href="{% url 'notas' %}"><i data-lucide="receipt-text"></i>Notas fiscais</a>
       <a class="{% if ativo == 'clientes' %}on{% endif %}" href="{% url 'clientes' %}"><i data-lucide="circle-user-round"></i>Clientes</a>
@@ -72,9 +75,9 @@
         <div class="notif-pop" id="notif-pop" role="menu">
           <div class="notif-h"><b>Notificações</b>{% if alertas %}<span>{{ alertas }}</span>{% endif %}</div>
           {% if alertas %}
-          <p class="notif-t">Veículos parados há mais de 90 dias</p>
-          {% for a in alertas_itens %}<a class="notif-i" href="{% url 'estoque' %}?faixa=parado&q={{ a.placa }}"><span class="ico red"><i data-lucide="car" style="width:15px;height:15px"></i></span><div><b>{{ a.modelo }}</b><small>{{ a.placa }}</small></div><em>{{ a.dias }} dias</em></a>{% endfor %}
-          <a class="notif-v" href="{% url 'estoque' %}?faixa=parado">Ver todos os {{ alertas }} →</a>
+          <p class="notif-t">Veículos parados há mais de {{ dias_parado }} dias</p>
+          {% for a in alertas_itens %}<a class="notif-i" href="{% url 'gerente' %}?ficha={{ a.codigo }}#parados"><span class="ico red"><i data-lucide="car" style="width:15px;height:15px"></i></span><div><b>{{ a.modelo }}</b><small>{{ a.placa }}</small></div><em>{{ a.dias }} dias</em></a>{% endfor %}
+          <a class="notif-v" href="{% url 'gerente' %}#parados">Ver todos os {{ alertas }} →</a>
           {% else %}
           <div class="notif-vazio"><i data-lucide="check-circle-2" style="width:26px;height:26px"></i>Tudo em dia. Nenhum alerta no momento.</div>
           {% endif %}

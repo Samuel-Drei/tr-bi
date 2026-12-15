@@ -68,7 +68,7 @@
         <div class="tip {% if saude.selo == 'Atenção' %}med{% elif saude.selo == 'Crítico' %}bad{% endif %}">
           <i data-lucide="lightbulb" style="width:18px;height:18px;flex:none"></i>
           <div><b>{% if saude.parados %}Atenção ao estoque parado{% else %}Estoque em dia!{% endif %}</b>
-            <p>{% if saude.parados %}{{ saude.parados }} veículos estão há mais de 90 dias na loja, somando {{ saude.parados_valor }} em custo.{% else %}Nenhum veículo parado há mais de 90 dias.{% endif %}
+            <p>{% if saude.parados %}{{ saude.parados }} veículos estão há mais de {{ saude.lim }} dias na loja, somando {{ saude.parados_valor }} em custo.{% else %}Nenhum veículo parado há mais de {{ saude.lim }} dias.{% endif %}
             Posição de {{ data_estoque }}.</p></div>
         </div>
       </article>

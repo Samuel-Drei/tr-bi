@@ -5,6 +5,7 @@ import tempfile
 from collections import defaultdict
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.paginator import Paginator
@@ -13,6 +14,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from .fontes import ROTULO, tipo_via_crm
+from .gerente import restrito_financeiro
 from .models import (Cliente, Dre, EstoqueSnapshot, Fechamento, Importacao, NotaVenda, Veiculo,
                      VendaCanal, VendasVendedorMes)
 from .views import MES, MES_LONGO, PERIODO_ROTULO, PERIODOS, brl, ym, ym_to_date
@@ -189,28 +191,29 @@ def estoque(request):
         ql = q.lower()
         itens = [e for e in itens if ql in e.modelo.lower() or ql in e.placa.lower() or ql in e.marca.lower()]
     total_geral = itens
-    filtros_f = {"60": lambda e: e.dias <= 60, "90": lambda e: 60 < e.dias <= 90, "parado": lambda e: e.dias > 90,
+    lim = settings.DIAS_PARADO
+    filtros_f = {"60": lambda e: e.dias <= 60, "90": lambda e: 60 < e.dias <= lim, "parado": lambda e: e.dias > lim,
                  "neg": lambda e: e.margem < 0}
     if faixa in filtros_f:
         itens = [e for e in itens if filtros_f[faixa](e)]
     itens.sort(key=lambda e: -e.dias)
     custo = sum((e.custo_total for e in itens), 0)
     preco = sum((e.valor_venda for e in itens), 0)
-    parados = [e for e in total_geral if e.dias > 90]
+    parados = [e for e in total_geral if e.dias > lim]
     kpis = [("Veículos", len(itens), f"posição de {data_ref:%d/%m/%Y}" if data_ref else None),
             ("Capital em estoque", brl(custo, True), "custo total"), ("Valor de venda", brl(preco, True), None),
             ("Margem projetada", brl(preco - custo, True), _pct(preco - custo, custo) + " sobre o custo"),
-            ("Parados > 90 dias", len(parados), brl(sum((e.custo_total for e in parados), 0), True))]
+            (f"Parados > {lim} dias", len(parados), brl(sum((e.custo_total for e in parados), 0), True))]
 
     def row(e):
-        cls = "c-ok" if e.dias <= 60 else "c-warn" if e.dias <= 90 else "c-bad"
+        cls = "c-ok" if e.dias <= 60 else "c-warn" if e.dias <= lim else "c-bad"
         return [e.modelo.title(), e.marca.title(), e.ano, e.placa, (f"{e.dias} dias", cls), brl(e.custo_total),
                 brl(e.valor_venda), (brl(e.margem), "pos" if e.margem >= 0 else "neg"), _pct(e.margem, e.custo_total)]
 
     cols = [("Veículo", ""), ("Marca", ""), ("Ano", ""), ("Placa", ""), ("Tempo na loja", "r"), ("Custo total", "r"),
             ("Preço de venda", "r"), ("Margem", "r"), ("Margem %", "r")]
     sel = {"nome": "faixa", "atual": faixa, "opcoes": [("todos", "Todo o estoque"), ("60", "Até 60 dias"),
-                                                       ("90", "61 a 90 dias"), ("parado", "Mais de 90 dias"),
+                                                       ("90", f"61 a {lim} dias"), ("parado", f"Mais de {lim} dias"),
                                                        ("neg", "Margem negativa")]}
     return _lista(request, "estoque", "Estoque", "Veículos na loja hoje, com tempo de permanência, custo e margem projetada.",
                   cols, itens, row, kpis, {"busca": "Buscar modelo, marca ou placa", "selects": [sel]}, "estoque",
@@ -219,6 +222,7 @@ def estoque(request):
 
 # ---------------------------------------------------------------------------------- financeiro
 @login_required
+@restrito_financeiro
 def financeiro(request):
     fs = list(Fechamento.objects.order_by("-mes"))
     cres = sorted(fs, key=lambda f: f.mes)
@@ -426,6 +430,7 @@ def _cap(s):
 
 
 @login_required
+@restrito_financeiro
 def despesas(request):
     from django.db import DatabaseError
     try:

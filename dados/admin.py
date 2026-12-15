@@ -32,3 +32,28 @@ class WebhookRevendaAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(models.MetaBanco)
+class MetaBancoAdmin(admin.ModelAdmin):
+    list_display = ("mes", "banco", "meta", "atualizado_em")
+    list_filter = ("mes", "banco")
+
+
+@admin.register(models.IdeiaCarro)
+class IdeiaCarroAdmin(admin.ModelAdmin):
+    list_display = ("criado_em", "codigo", "texto", "autor", "feito")
+    list_filter = ("feito",)
+    search_fields = ("codigo", "texto", "autor")
+
+
+@admin.register(models.FipeCarro)
+class FipeCarroAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "codigo_fipe", "ano_fipe", "descricao", "vinculado_em")
+    search_fields = ("codigo", "codigo_fipe", "descricao")
+
+
+@admin.register(models.FipePreco)
+class FipePrecoAdmin(admin.ModelAdmin):
+    list_display = ("codigo_fipe", "ano_fipe", "mes", "valor", "consultado_em")
+    list_filter = ("mes",)

@@ -193,3 +193,72 @@ class WebhookRevenda(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} · {self.recebido_em:%d/%m/%Y %H:%M}"
+
+
+class Financiamento(models.Model):
+    """Vendas financiadas (CRM: financing_sales). No Supabase é uma VISÃO só de leitura; no banco local, tabela."""
+
+    sold_at = models.DateField(db_index=True)
+    tipo = models.CharField(max_length=20, blank=True, default="")  # FINSP / REFIN
+    modelo = models.CharField(max_length=120, blank=True, default="")
+    placa = models.CharField(max_length=10, blank=True, default="")
+    financiado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    banco = models.CharField(max_length=80, blank=True, default="")
+    vendedor = models.CharField(max_length=120, blank=True, default="")
+
+    class Meta:
+        db_table = "dados_financiamento"
+        ordering = ["-sold_at"]
+
+
+class MetaBanco(models.Model):
+    """Meta mensal de carros financiados por banco, combinada pela gerente com cada banco."""
+
+    mes = models.DateField(help_text="Primeiro dia do mês")
+    banco = models.CharField(max_length=80)
+    meta = models.PositiveIntegerField()
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("mes", "banco")]
+        verbose_name = "Meta por banco"
+        verbose_name_plural = "Metas por banco"
+
+
+class IdeiaCarro(models.Model):
+    """Ideia para vender um carro parado (vídeo novo, baixar preço…), vista pela gerente, marketing e equipe."""
+
+    codigo = models.CharField(max_length=20, db_index=True)  # código do veículo no Revenda Mais
+    texto = models.TextField(max_length=1000)
+    autor = models.CharField(max_length=150, blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    feito = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        verbose_name = "Ideia para carro parado"
+        verbose_name_plural = "Ideias para carros parados"
+
+
+class FipeCarro(models.Model):
+    """Vínculo do carro do estoque com a tabela FIPE (código FIPE + ano/combustível)."""
+
+    codigo = models.CharField(max_length=20, primary_key=True)  # código do veículo
+    codigo_fipe = models.CharField(max_length=12)
+    ano_fipe = models.CharField(max_length=10)  # ex.: 2016-3 (ano-combustível da API)
+    descricao = models.CharField(max_length=200, blank=True, default="")
+    vinculado_em = models.DateTimeField(auto_now_add=True)
+
+
+class FipePreco(models.Model):
+    """Preço FIPE de um código/ano em um mês de referência: o histórico guardado mês a mês."""
+
+    codigo_fipe = models.CharField(max_length=12)
+    ano_fipe = models.CharField(max_length=10)
+    mes = models.DateField()
+    valor = models.DecimalField(max_digits=12, decimal_places=2)
+    consultado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("codigo_fipe", "ano_fipe", "mes")]
+        ordering = ["mes"]

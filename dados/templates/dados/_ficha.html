@@ -1,0 +1,65 @@
+<div class="ficha">
+  <header class="fi-h">
+    <div><small class="muted">{{ marca }} · {{ ano }}{% if cor %} · {{ cor }}{% endif %} · cód. {{ codigo }}</small>
+      <h2>{{ modelo }}</h2>
+      <p>{% if placa != "—" %}<span class="fi-placa">{{ placa }}</span>{% endif %}
+        {% if dias is not None %}<span class="badge {% if dias > lim %}bad{% elif dias > 60 %}med{% endif %}">{{ dias }} dias na loja</span>{% endif %}
+        {% if dt_compra %}<small class="muted">entrou em {{ dt_compra }}</small>{% endif %}</p></div>
+    <button type="button" class="ibtn" data-fecha aria-label="Fechar"><i data-lucide="x" style="width:18px;height:18px"></i></button>
+  </header>
+
+  {% if e %}
+  <section class="fi-sec"><h4>Custos e preço</h4>
+    <div class="fi-grid">
+      <div><small>Compra</small><b>{{ compra }}</b></div>
+      <div><small>Custos lançados no Revenda{% if lanc_pct %} <em>({{ lanc_pct }} da compra)</em>{% endif %}</small><b>{{ lanc }}</b></div>
+      <div><small>Custo total</small><b>{{ total }}</b></div>
+      <div><small>Preço de venda</small><b>{{ preco|default:"sem preço" }}</b></div>
+      <div><small>Margem projetada</small><b class="{% if margem_neg %}neg{% else %}pos{% endif %}">{{ margem|default:"—" }}</b></div>
+    </div>
+    <p class="nota">Custos lançados = polimento, peças, oficina, documentação… somados pelo Revenda Mais. O detalhe item a item vem com o relatório “Lista Gerencial de Veículos com Lançamentos”.</p>
+  </section>
+  {% endif %}
+
+  <section class="fi-sec"><h4>Tabela FIPE e depreciação</h4>
+    {% if fipe and not fipe.sem_preco %}
+    <div class="fi-grid">
+      <div><small>FIPE {{ fipe.mes }}</small><b>{{ fipe.atual }}</b></div>
+      <div><small>Variação no último mês</small><b class="{% if fipe.dif_mes_neg %}neg{% else %}pos{% endif %}">{{ fipe.dif_mes|default:"—" }}</b></div>
+      <div><small>Desde {{ fipe.desde }}</small><b class="{% if fipe.dif_tot_neg %}neg{% else %}pos{% endif %}">{{ fipe.dif_tot }}</b></div>
+      {% if fipe.vs_custo %}<div><small>FIPE − custo total</small><b class="{% if fipe.vs_custo_neg %}neg{% else %}pos{% endif %}">{{ fipe.vs_custo }}</b></div>{% endif %}
+      {% if fipe.vs_preco %}<div><small>Preço − FIPE</small><b>{{ fipe.vs_preco }}</b></div>{% endif %}
+    </div>
+    <ul class="fi-hist">{% for h in fipe.hist %}<li><span>{{ h.mes }}</span><i><u style="width:{{ h.w }}%"></u></i><b>{{ h.valor }}</b></li>{% endfor %}</ul>
+    <p class="nota">{{ fipe.descricao }} · código FIPE {{ fipe.codigo }}. O histórico cresce sozinho: cada mês consultado fica guardado.</p>
+    {% elif fipe %}
+    <p class="nota">Vinculado ao código FIPE {{ fipe.codigo }}, mas a tabela FIPE não respondeu agora. Tente abrir a ficha mais tarde.</p>
+    {% endif %}
+    <details class="fi-vinc"{% if not fipe %} open{% endif %}>
+      <summary>{% if fipe %}Trocar o modelo FIPE{% else %}Vincular este carro à tabela FIPE{% endif %}</summary>
+      <form method="post" action="{% url 'fipe_vincular' codigo %}" class="fi-fipe" data-marca="{{ marca_busca }}" data-modelo="{{ modelo_busca }}">{% csrf_token %}
+        <input type="hidden" name="voltar" value="{{ voltar }}">
+        <select name="marca" required><option value="">Carregando marcas…</option></select>
+        <input type="search" class="fi-filtro" placeholder="Filtrar modelo (ex.: {{ modelo_busca }})" value="{{ modelo_busca }}">
+        <select name="modelo" required disabled><option value="">Escolha a marca</option></select>
+        <select name="ano" required disabled><option value="">Ano</option></select>
+        <button class="btn" type="submit">Vincular e buscar preços</button>
+        <small class="fi-msg muted"></small>
+      </form>
+    </details>
+  </section>
+
+  <section class="fi-sec"><h4>Ideias para vender</h4>
+    <form method="post" action="{% url 'ideia_nova' codigo %}" class="fi-ideia">{% csrf_token %}
+      <input type="hidden" name="voltar" value="{{ voltar }}">
+      <textarea name="texto" rows="2" maxlength="1000" required placeholder="Ex.: gravar vídeo novo no pátio, baixar R$ 2 mil, anunciar no feirão…"></textarea>
+      <button class="btn" type="submit"><i data-lucide="lightbulb" style="width:15px;height:15px"></i>Registrar ideia</button>
+    </form>
+    <ul class="fi-ideias">{% for i in ideias %}
+      <li class="{% if i.feito %}feito{% endif %}"><p>{{ i.texto|linebreaksbr }}</p>
+        <small>{{ i.autor|default:"—" }} · {{ i.criado_em|date:"d/m/Y H:i" }}</small>
+        <form method="post" action="{% url 'ideia_feita' i.pk %}">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}">
+          <button class="fi-feito" type="submit">{% if i.feito %}✓ Feito · reabrir{% else %}Marcar como feito{% endif %}</button></form></li>
+    {% empty %}<li class="muted">Nenhuma ideia ainda. Marketing e equipe veem o que for registrado aqui.</li>{% endfor %}</ul>
+  </section>
+</div>

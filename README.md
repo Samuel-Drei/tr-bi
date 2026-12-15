@@ -21,9 +21,11 @@ Foi construído para uma rede de revenda de veículos de 3 lojas.
 | Página | Responde |
 |---|---|
 | **Painel** | Receita, custo, lucro e vendas do período num resumo |
+| **Gerente de vendas** | Tela inicial da gerente: vendas do mês x meta, estoque, carros parados há mais de 80 dias (com ideias de ação), financiamentos por banco x meta e a ficha de cada carro (custos, FIPE e depreciação) |
 | **Vendas** | O que foi vendido, por vendedor, canal e período |
 | **Estoque** | Veículos em estoque, dias parados, custo e valor de venda |
-| **Financeiro** | Fechamento mensal, custos, comissões e impostos |
+| **Financeiro** | Receita x despesa com KPIs, despesas por setor > conta mês a mês, outras receitas detalhadas, financiamentos por banco e documentação paga pelo cliente x pela loja (DRE do Revenda Mais). Os fechamentos mensais ficam em *Financeiro › Fechamentos mensais* |
+| **Despesas** | Gastos por setor e conta, mês a mês (DRE do Revenda Mais) |
 | **Notas fiscais** | Vendas com nota, CFOP e impostos (ICMS, PIS, COFINS, IRPJ, CSLL) |
 | **Clientes** | Base de clientes, última compra e veículos comprados |
 | **Equipe** | Desempenho por vendedor |
@@ -31,6 +33,7 @@ Foi construído para uma rede de revenda de veículos de 3 lojas.
 | **Busca global** | Procura por placa, modelo ou cliente em todas as páginas |
 
 Todas as listas têm **filtros e exportação CSV**. O **login é obrigatório**.
+**Financeiro, Fechamentos e Despesas** só abrem para os grupos **Donos** e **Gerente** e para administradores: para os demais, os itens somem do menu e o acesso direto volta para o início.
 
 ---
 
@@ -184,3 +187,16 @@ https://paineltr.grupotech.cloud/webhook/revenda-mais/<REVENDA_WEBHOOK_TOKEN>/sa
 ## Autor
 
 Desenvolvido por **Samuel Teixeira** · [LinkedIn](https://linkedin.com/in/samuel-andrei) · [GitHub](https://github.com/Samuel-Drei)
+
+
+---
+
+## Gerente de vendas e FIPE
+
+- Usuários do grupo **Gerente** (criado pelo `preparar`) caem direto em `/gerente/` depois do login e no app (PWA).
+- **Parado** = mais de `DIAS_PARADO` dias em estoque (padrão 80). O alerta do sino usa o mesmo limite.
+- **Metas por banco**: lançadas na própria tela (gerente, grupo Donos ou admin). O realizado vem das vendas financiadas do CRM (`bi.dados_financiamento`, visão sobre `public.financing_sales`; refinanciamentos não contam).
+- **Meta da loja**: soma das metas dos vendedores no CRM (`bi.dados_metaloja`, visão sobre `public.goals`).
+- **FIPE**: API pública da Parallelum (`fipe.parallelum.com.br`). Na ficha do carro escolhe-se marca > modelo > ano uma vez; o BI guarda o preço de cada mês e calcula a depreciação. Sem token a API libera o mês atual e os 2 anteriores; com `FIPE_TOKEN` (assinatura em fipe.api.br) vem o histórico longo. Para manter o histórico de todos os carros: `python manage.py atualizar_fipe` 1x por mês (a ficha também atualiza sozinha ao ser aberta).
+
+No Supabase, as visões sobre o CRM pertencem ao `postgres` (o usuário do BI não lê o schema `public`) e dão leitura ao `bi_painel`.

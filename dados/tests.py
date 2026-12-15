@@ -7,7 +7,7 @@ from django.urls import reverse
 from .importadores import detectar
 from .models import Cliente, EstoqueSnapshot, NotaVenda
 
-PAGINAS = ["painel", "vendas", "estoque", "financeiro", "equipe", "clientes", "notas", "buscar"]
+PAGINAS = ["painel", "gerente", "vendas", "estoque", "financeiro", "fechamentos", "despesas", "equipe", "clientes", "notas", "buscar"]
 
 
 class PlataformaTest(TestCase):
@@ -28,10 +28,15 @@ class PlataformaTest(TestCase):
             self.assertIn("/entrar/", r["Location"])
 
     def test_todas_as_paginas_abrem(self):
-        self.entra()
+        self.entra("admin")
         for nome in PAGINAS:
             r = self.client.get(reverse(nome))
             self.assertEqual(r.status_code, 200, nome)
+        self.entra()  # vendedor comum: tudo menos financeiro, fechamentos e despesas
+        restritas = {"financeiro", "fechamentos", "despesas"}
+        for nome in PAGINAS:
+            r = self.client.get(reverse(nome))
+            self.assertEqual(r.status_code, 302 if nome in restritas else 200, nome)
         for p in ("mes", "3m", "6m", "ano"):
             for nome in ("painel", "vendas", "equipe", "notas"):
                 self.assertEqual(self.client.get(reverse(nome), {"p": p}).status_code, 200, f"{nome}?p={p}")
@@ -44,8 +49,8 @@ class PlataformaTest(TestCase):
         self.assertTrue(ctx["saude"]["tem"])
 
     def test_exportacao_csv(self):
-        self.entra()
-        for nome in ("vendas", "estoque", "clientes", "notas", "financeiro", "equipe"):
+        self.entra("admin")  # fechamentos é restrito; o bloqueio do vendedor é testado em test_gerente_financeiro
+        for nome in ("vendas", "estoque", "clientes", "notas", "fechamentos", "equipe"):
             r = self.client.get(reverse(nome), {"csv": "1"})
             self.assertEqual(r.status_code, 200, nome)
             self.assertIn("text/csv", r["Content-Type"])
@@ -55,7 +60,7 @@ class PlataformaTest(TestCase):
     def test_filtros(self):
         self.entra()
         r = self.client.get(reverse("estoque"), {"faixa": "parado", "csv": "1"})
-        n_parados = EstoqueSnapshot.objects.filter(dias__gt=90).count()
+        n_parados = EstoqueSnapshot.objects.filter(dias__gt=80).count()
         self.assertEqual(len(r.content.decode("utf-8-sig").strip().splitlines()) - 1, n_parados)
         r = self.client.get(reverse("clientes"), {"pessoa": "Jurídica", "csv": "1"})
         self.assertEqual(len(r.content.decode("utf-8-sig").strip().splitlines()) - 1, Cliente.objects.filter(pessoa="Jurídica").count())

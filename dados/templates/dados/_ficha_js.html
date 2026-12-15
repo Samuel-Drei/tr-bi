@@ -1,0 +1,39 @@
+<script>
+// Vínculo com a tabela FIPE na ficha do carro: marca (sugerida pela marca do Revenda) > modelo (filtrável) > ano.
+window.iniciaFicha=function(raiz){
+  raiz.querySelectorAll('form.fi-fipe').forEach(f=>{
+    const sm=f.querySelector('[name=marca]'),so=f.querySelector('[name=modelo]'),sa=f.querySelector('[name=ano]');
+    const filtro=f.querySelector('.fi-filtro'),msg=f.querySelector('.fi-msg');
+    let modelos=[];
+    const op=(l,v,t)=>l.map(x=>`<option value="${x.code}">${x.name}</option>`).join('');
+    const erro=t=>{msg.textContent=t;msg.className='fi-msg neg';};
+    const get=async u=>{const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.erro||'Erro na FIPE');return j;};
+    function pinta(){
+      const q=filtro.value.trim().toLowerCase();
+      const l=q?modelos.filter(m=>m.name.toLowerCase().includes(q)):modelos;
+      so.innerHTML='<option value="">'+(l.length?`Modelo (${l.length})`:'Nenhum modelo com esse filtro')+'</option>'+op(l);
+      so.disabled=!modelos.length;sa.innerHTML='<option value="">Ano</option>';sa.disabled=true;
+    }
+    sm.onchange=async()=>{
+      modelos=[];pinta();if(!sm.value)return;so.innerHTML='<option>Carregando modelos…</option>';
+      try{modelos=await get('/fipe/modelos/?marca='+sm.value);pinta();}catch(e){erro(e.message);}
+    };
+    filtro.oninput=pinta;
+    so.onchange=async()=>{
+      sa.innerHTML='<option value="">Carregando anos…</option>';sa.disabled=true;if(!so.value)return;
+      try{const l=await get(`/fipe/anos/?marca=${sm.value}&modelo=${so.value}`);sa.innerHTML='<option value="">Ano ('+l.length+')</option>'+op(l);sa.disabled=false;}catch(e){erro(e.message);}
+    };
+    f.onsubmit=()=>{msg.textContent='Buscando preços na FIPE…';msg.className='fi-msg muted';f.querySelector('button').disabled=true;};
+    const det=f.closest('details');
+    let carregou=false;
+    async function carrega(){
+      if(carregou)return;carregou=true;
+      try{const j=await get('/fipe/marcas/?nome='+encodeURIComponent(f.dataset.marca||''));
+        sm.innerHTML='<option value="">Marca</option>'+op(j.marcas);
+        if(j.sugerida){sm.value=j.sugerida;sm.onchange();}
+      }catch(e){carregou=false;erro(e.message);}
+    }
+    if(det&&!det.open)det.addEventListener('toggle',()=>det.open&&carrega());else carrega();
+  });
+};
+</script>

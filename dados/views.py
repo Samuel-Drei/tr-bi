@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Sum
 from django.http import HttpResponse
@@ -138,7 +139,8 @@ def painel(request):
     ]
     score = round(sum(c[1] for c in comp) / len(comp)) if comp else 0
     selo = "Bom" if score >= 70 else ("Atenção" if score >= 50 else "Crítico")
-    parados = [e for e in est if e.dias > 90]
+    lim = settings.DIAS_PARADO
+    parados = [e for e in est if e.dias > lim]
     parados_valor = sum((e.custo_total for e in parados), Decimal(0))
 
     # vendas por vendedor / origem --------------------------------------------------------------
@@ -264,7 +266,7 @@ def painel(request):
         "dre_meses": f"{rot[0]} a {rot[-1]}" if meses_dre else None, "total_vendas": total_p,
         "lucro_serie": [float(mensal[m]["lucro"]) for m in serie_meses],
         "saude": {"score": score, "selo": selo, "comp": comp, "parados": len(parados),
-                  "parados_valor": brl(parados_valor, True), "tem": bool(n_est)},
+                  "parados_valor": brl(parados_valor, True), "tem": bool(n_est), "lim": lim},
         "vendedores": vend_rows, "abas": abas, "mov": mov,
         "ultima_importacao": imp.criado_em.strftime("%d/%m %H:%M") if imp else "—",
         "data_estoque": data_ref.strftime("%d/%m/%Y") if data_ref else "—",

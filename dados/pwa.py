@@ -44,7 +44,7 @@ def manifest(request):
     nome = getattr(settings, "LOJA_NOME", "Painel")
     return JsonResponse({
         "name": nome, "short_name": nome, "lang": "pt-BR",  # só o nome da loja, sem sufixo
-        "start_url": "/", "scope": "/", "display": "standalone",
+        "start_url": "/inicio/", "scope": "/", "display": "standalone",
         "background_color": "#17140f", "theme_color": "#17140f",
         "icons": [
             {"src": static("dados/pwa/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},

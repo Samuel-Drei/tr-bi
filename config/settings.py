@@ -170,11 +170,15 @@ CRM_URL = os.environ.get("CRM_URL", "")
 MOSTRAR_CARD_ATUALIZAR = os.environ.get("MOSTRAR_CARD_ATUALIZAR", "0") == "1"
 # Webhook dos Alertas do Revenda Mais (entrada/saída de estoque). Vazio = endpoint desligado (404).
 REVENDA_WEBHOOK_TOKEN = os.environ.get("REVENDA_WEBHOOK_TOKEN", "")
+# Tabela FIPE (fipe.parallelum.com.br). Sem token: preço atual + 2 meses. Com token (fipe.api.br): histórico longo.
+FIPE_TOKEN = os.environ.get("FIPE_TOKEN", "")
+# Carro "parado": a partir de quantos dias em estoque ele entra no alerta da gerente.
+DIAS_PARADO = int(os.environ.get("DIAS_PARADO", "80"))
 LOJA_NOME = os.environ.get("LOJA_NOME", "TR Motors")
 LOJA_LOCAL = os.environ.get("LOJA_LOCAL", "Primavera do Leste · MT")
 
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = '/'
+LOGIN_REDIRECT_URL = '/inicio/'  # gerente cai na tela dela; os demais no painel
 LOGOUT_REDIRECT_URL = 'login'
 
 # Default primary key field type

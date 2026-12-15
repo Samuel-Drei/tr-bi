@@ -1,0 +1,110 @@
+{% extends "dados/base.html" %}
+{% block titulo %}Financeiro{% endblock %}
+{% block conteudo %}
+<section class="hello">
+  <div><h1>Financeiro</h1><p>Receita x despesa pelo DRE do Revenda Mais, do resumo até a conta.</p></div>
+  <div class="sp"></div>
+  <a class="btn sec" href="{% url 'fechamentos' %}"><i data-lucide="calendar-check" style="width:15px;height:15px"></i>Fechamentos mensais</a>
+</section>
+
+{% if vazio %}
+<article class="card"><p class="vazio">Nenhum DRE carregado ainda.</p></article>
+{% else %}
+<form class="filtros fin-f" method="get" id="f-per">
+  <div class="seg seg-p">{% for k, t in presets %}<a class="{% if p == k %}on{% endif %}" href="?p={{ k }}">{{ t }}</a>{% endfor %}</div>
+  <label class="fin-de">De <select name="de" onchange="this.form.submit()">{% for v, t in opcoes %}<option value="{{ v }}"{% if v == de %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label class="fin-de">até <select name="ate" onchange="this.form.submit()">{% for v, t in opcoes %}<option value="{{ v }}"{% if v == ate %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <a class="btn sec" href="?de={{ de }}&ate={{ ate }}&csv=1" style="margin-left:auto"><i data-lucide="download" style="width:15px;height:15px"></i>Exportar DRE</a>
+</form>
+<p class="pinfo fin-pinfo"><b>{{ periodo_txt }}</b>{% if ant_txt %} · comparado com {{ ant_txt }}{% endif %}{% if parcial %} · <span class="c-warn">mês atual ainda parcial</span>{% endif %}</p>
+
+<div class="mk fin-k">{% for k in kpis %}
+  <div class="card"><small>{{ k.nome }}</small><b class="{{ k.cls }}">{{ k.valor }}</b>
+    <em>{% if k.delta is not None %}<span class="{% if k.bom %}pos{% else %}neg{% endif %}">{{ k.seta }} {{ k.abs }}%</span> · {% endif %}{{ k.sub }}</em></div>
+{% endfor %}</div>
+
+<article class="card" style="margin-bottom:16px">
+  <div class="rowh"><div><h3>Receita x despesa</h3><p class="dre-sub">O que sobra das vendas (margem bruta + outras receitas) contra as despesas; a linha é o resultado. Passe o mouse para ver a receita total do mês.</p></div></div>
+  <div id="g-rd" style="height:290px"></div>
+</article>
+
+<h2 class="sec-t">Despesas por setor <small class="fin-tot">{{ tot_desp }}</small></h2>
+<p class="dre-sub">Clique no setor para abrir as contas, com o valor de cada mês do período.</p>
+<article class="card fin-drill">
+  {% for s in desp %}
+  <details{% if forloop.first %} open{% endif %}>
+    <summary>
+      <span class="fd-n"><b>{{ forloop.counter }}.</b> {{ s.nome }}</span>
+      <span class="fd-b"><i style="width:{{ s.w }}%"></i></span>
+      <span class="fd-v"><b>{{ s.valor }}</b> <em>{{ s.pct }} · {{ s.rec }} da receita{% if s.delta is not None %} · <span class="{% if s.sobe %}neg{% else %}pos{% endif %}">{% if s.delta >= 0 %}↑{% else %}↓{% endif %} {{ s.delta|floatformat:1 }}%</span>{% endif %}</em></span>
+    </summary>
+    <div class="tabela"><table>
+      <thead><tr><th>Conta</th>{% for m in meses_periodo %}<th class="r">{{ m }}</th>{% endfor %}{% if meses_periodo|length > 1 %}<th class="r">Total</th>{% endif %}<th class="r">% do setor</th></tr></thead>
+      <tbody>{% for c in s.contas %}<tr><td title="{{ c.conta }}">{{ c.nome }}</td>{% for v in c.meses %}<td class="r{% if v == '—' %} zero{% endif %}">{{ v }}</td>{% endfor %}{% if meses_periodo|length > 1 %}<td class="r"><b>{{ c.valor }}</b></td>{% endif %}<td class="r">{{ c.pct }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% empty %}<p class="vazio">Sem despesas no período.</p>{% endfor %}
+  <p class="nota fin-nota"><i data-lucide="info" style="width:13px;height:13px"></i> Lançamento a lançamento (cada pagamento dentro da conta) entra quando o relatório de contas pagas do Revenda Mais for importado. O DRE traz o total por conta.</p>
+</article>
+
+<div class="dre-g2" style="margin-top:16px">
+  <article class="card"><h3>Outras receitas <small class="fin-tot">{{ tot_outras }}</small></h3><p class="dre-sub">O que entrou além da venda dos carros</p>
+    <ul class="rank">{% for g in outras %}
+      <li><div class="rk-l"><span><b>{{ forloop.counter }}.</b> {{ g.nome }}</span><span class="rk-v"><b>{{ g.valor }}</b> <em>{{ g.pct }}</em></span></div>
+        <div class="rk-b"><i style="width:{{ g.w }}%;background:#16c79a"></i></div>
+        <ul class="fin-sub">{% for c in g.contas %}<li><span>{{ c.nome }}</span><b>{{ c.valor }}</b></li>{% endfor %}</ul></li>
+    {% empty %}<li>Sem outras receitas no período.</li>{% endfor %}</ul>
+  </article>
+  <article class="card"><h3>Financiamentos por banco</h3>
+    <p class="dre-sub">{{ tot_fin }} carro{{ tot_fin|pluralize }} financiado{{ tot_fin|pluralize }} no período (CRM){% if ret_por_carro %} · receita de financiamento {{ ret_fin }} ≈ {{ ret_por_carro }} por carro{% endif %}</p>
+    <ul class="rank">{% for b in bancos %}
+      <li><div class="rk-l"><span><b>{{ forloop.counter }}.</b> {{ b.banco }}</span><span class="rk-v"><b>{{ b.n }}</b> <em>{{ b.pct }} · {{ b.valor }} financiados</em></span></div>
+        <div class="rk-b"><i style="width:{{ b.w }}%;background:#2f9bff"></i></div></li>
+    {% empty %}<li>Sem financiamentos no período.</li>{% endfor %}</ul>
+  </article>
+</div>
+
+<h2 class="sec-t">Documentação: quem paga mais?</h2>
+<div class="dre-g">
+  <article class="card">
+    <div class="mk fin-doc">
+      <div class="card"><small>Clientes pagaram à loja</small><b class="pos">{{ doc.cli }}</b><em>receita de transferência de documentos</em></div>
+      <div class="card"><small>A loja pagou</small><b class="neg">{{ doc.loja }}</b><em>taxas, vistoria e despesas com documentos</em></div>
+      <div class="card"><small>Saldo</small><b class="{% if doc.saldo_neg %}neg{% else %}pos{% endif %}">{{ doc.saldo }}</b><em>quem paga mais: <b>{{ doc.quem }}</b> · clientes cobrem {{ doc.cobre }}</em></div>
+    </div>
+    <div class="tabela"><table class="fin-doc-t"><thead><tr><th>Mês</th><th class="r">Clientes pagaram</th><th class="r">Loja pagou</th><th class="r">Saldo</th></tr></thead>
+      <tbody>{% for d in doc.meses %}<tr><td>{{ d.mes }}</td><td class="r">{{ d.cli }}</td><td class="r">{{ d.loja }}</td><td class="r {% if d.neg %}neg{% else %}pos{% endif %}">{{ d.saldo }}</td></tr>{% endfor %}</tbody></table></div>
+  </article>
+  <div class="dre-col">
+    <article class="card"><h3>Cliente x loja por mês</h3><div id="g-doc" style="height:220px"></div></article>
+    <article class="card"><h3>O que a loja pagou</h3><ul class="fin-sub">{% for d in doc.det %}<li><span>{{ d.nome }}</span><b>{{ d.valor }}</b></li>{% empty %}<li>Nada no período.</li>{% endfor %}</ul></article>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if not vazio %}{{ grafico|json_script:"d-rd" }}{{ doc.grafico|json_script:"d-doc" }}
+<script>
+const brl=v=>'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eixo=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(1).replace('.',',')+' mi':Math.abs(v)>=1e3?Math.round(v/1e3)+' mil':v;
+const tip={backgroundColor:'#17140f',borderWidth:0,textStyle:{color:'#fff',fontSize:12},trigger:'axis',valueFormatter:brl};
+const ax={axisLine:{show:false},axisTick:{show:false},axisLabel:{color:'#9a927f'}};
+const G=JSON.parse(document.getElementById('d-rd').textContent);
+const g=echarts.init(document.getElementById('g-rd'));
+g.setOption({grid:{left:54,right:12,top:34,bottom:26},legend:{top:0,left:0,itemWidth:10,itemHeight:10,textStyle:{color:'#5f5846',fontSize:11}},
+  tooltip:{...tip,formatter:ps=>{const i=ps[0].dataIndex;return `<b>${G.labels[i]}</b><br>Receita total: <b>${brl(G.receita[i])}</b><br>`+ps.map(p=>`${p.marker}${p.seriesName}: <b>${brl(p.value)}</b>`).join('<br>');}},
+  xAxis:{type:'category',data:G.labels,...ax},
+  yAxis:{type:'value',axisLabel:{color:'#9a927f',formatter:eixo},splitLine:{lineStyle:{color:'#f1ece0'}}},
+  series:[{name:'Margem bruta + outras receitas',type:'bar',barMaxWidth:30,data:G.bruto,itemStyle:{color:'#16c79a',borderRadius:[5,5,0,0]}},
+    {name:'Despesas',type:'bar',barMaxWidth:30,data:G.despesas,itemStyle:{color:'#ef4444',borderRadius:[5,5,0,0]}},
+    {name:'Resultado',type:'line',smooth:true,symbolSize:7,data:G.resultado,itemStyle:{color:'#f5a623'},lineStyle:{width:3},
+     markLine:{silent:true,symbol:'none',data:[{yAxis:0}],lineStyle:{color:'#9a927f',type:'dashed'},label:{show:false}}}]});
+const D=JSON.parse(document.getElementById('d-doc').textContent);
+const gd=echarts.init(document.getElementById('g-doc'));
+gd.setOption({grid:{left:48,right:8,top:30,bottom:24},legend:{top:0,left:0,itemWidth:10,itemHeight:10,textStyle:{color:'#5f5846',fontSize:11}},tooltip:tip,
+  xAxis:{type:'category',data:D.labels,...ax},yAxis:{type:'value',axisLabel:{color:'#9a927f',formatter:eixo},splitLine:{lineStyle:{color:'#f1ece0'}}},
+  series:[{name:'Clientes pagaram',type:'bar',barMaxWidth:22,data:D.cli,itemStyle:{color:'#16c79a',borderRadius:[4,4,0,0]}},
+    {name:'Loja pagou',type:'bar',barMaxWidth:22,data:D.loja,itemStyle:{color:'#ef4444',borderRadius:[4,4,0,0]}}]});
+addEventListener('resize',()=>{g.resize();gd.resize();});
+</script>{% endif %}
+{% endblock %}
